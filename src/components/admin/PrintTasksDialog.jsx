@@ -56,17 +56,17 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
               <h1>{formatMD(p.iso)}</h1>
               {p.events.map((m) => <div key={m.id} className="print-event">🚩 {m.title}</div>)}
               {p.items.length === 0 && <p className="print-none">やることはありません</p>}
-              {SUBJECTS.map((s) => {
-                const list = p.items.filter((it) => it.task.subject === s)
+              {/* 優先のものは、教科に関係なく一番上にまとめる（教科名は行の頭に付ける） */}
+              {[['⭐ 優先', p.items.filter((it) => it.task.is_priority), true], ...SUBJECTS.map((s) => [s, p.items.filter((it) => !it.task.is_priority && it.task.subject === s), false])].map(([label, list, withSubject]) => {
                 if (list.length === 0) return null
                 return (
-                  <div key={s} className="print-group">
-                    <h2>{s}</h2>
+                  <div key={label} className="print-group">
+                    <h2>{label}</h2>
                     <ul>
                       {list.map(({ task, date, done, movedFrom }) => (
                         <li key={completionKey(task.id, date)} className={done ? 'done' : ''}>
                           <span className="print-box">{done ? '☑' : '☐'}</span>
-                          <span>{task.title}{movedFrom && <small>（{formatMD(movedFrom, false)}の分）</small>}</span>
+                          <span>{withSubject && <small>【{task.subject}】</small>}{task.title}{movedFrom && <small>（{formatMD(movedFrom, false)}の分）</small>}</span>
                         </li>
                       ))}
                     </ul>
