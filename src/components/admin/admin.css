@@ -315,21 +315,22 @@ a.area-btn { text-decoration: none; display: inline-block; }
 .print-fields { display: flex; gap: 12px; flex-wrap: wrap; }
 .print-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5A5749; flex: 1; min-width: 140px; }
 .print-check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 12px; }
-#print-root { display: none; }
+/* 印刷用の本文。画面では見えない場所に A4 の印刷幅で置き、印刷前に高さをはかって1ページに収まるよう縮める（PrintTasksDialog.jsx） */
+#print-root { position: absolute; left: -10000px; top: 0; width: 178mm; visibility: hidden; pointer-events: none; color: #000; font-family: inherit; }
+.print-page h1 { font-size: 26px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 3px solid #000; }
+.print-event { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
+.print-none { font-size: 16px; color: #555; }
+.print-group { margin-bottom: 18px; }
+.print-group h2 { font-size: 18px; margin: 0 0 6px; padding: 2px 8px; background: #eee; }
+.print-group ul { list-style: none; margin: 0; padding: 0; }
+.print-group li { display: flex; gap: 10px; font-size: 18px; padding: 8px 4px; border-bottom: 1px dotted #999; }
+.print-group li.done span:last-child { color: #777; text-decoration: line-through; }
+.print-box { font-size: 22px; line-height: 1; }
+.print-group small { font-size: 12px; margin-left: 6px; color: #555; }
 @media print {
   @page { size: A4 portrait; margin: 16mm; }
   body > *:not(#print-root) { display: none !important; }
-  #print-root { display: block; color: #000; font-family: inherit; }
+  #print-root { position: static; width: auto; visibility: visible; }
   .print-page { page-break-after: always; break-after: page; }
   .print-page:last-child { page-break-after: auto; break-after: auto; }
-  .print-page h1 { font-size: 26px; margin: 0 0 14px; padding-bottom: 8px; border-bottom: 3px solid #000; }
-  .print-event { font-size: 16px; font-weight: 700; margin-bottom: 10px; }
-  .print-none { font-size: 16px; color: #555; }
-  .print-group { margin-bottom: 18px; break-inside: avoid; }
-  .print-group h2 { font-size: 18px; margin: 0 0 6px; padding: 2px 8px; background: #eee; }
-  .print-group ul { list-style: none; margin: 0; padding: 0; }
-  .print-group li { display: flex; gap: 10px; font-size: 18px; padding: 8px 4px; border-bottom: 1px dotted #999; }
-  .print-group li.done span:last-child { color: #777; text-decoration: line-through; }
-  .print-box { font-size: 22px; line-height: 1; }
-  .print-group small { font-size: 12px; margin-left: 6px; color: #555; }
 }

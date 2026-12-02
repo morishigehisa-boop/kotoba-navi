@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SUBJECTS, completionKey, itemsOnDay } from '../../lib/tasks'
 import { addDaysISO, daysBetweenISO, formatMD } from '../../lib/dates'
 
 const MAX_DAYS = 31 // 一度に印刷できる日数（まちがって大量に出さないため）
+// A4 たて・余白16mm の印刷できる高さ（px）。1mm ≒ 3.78px。少しだけ余裕をみる
+const PAGE_HEIGHT_PX = (297 - 32) * 3.7795 * 0.97
+const MIN_ZOOM = 0.35 // これより小さくは縮めない
 
 // 指定した日付のやることを、1日＝1ページで印刷する。
 // 画面には出さず、印刷のときだけ #print-root を表示する（admin.css の @media print）
@@ -26,6 +29,19 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
       return { iso, items, events: milestones.filter((m) => m.event_date === iso) }
     })
   }, [valid, span, from, tasks, moves, doneKeys, milestones, showDone])
+
+  // 印刷の直前に、どの日も1ページに収まるよう、はみ出す日だけ縮める
+  useEffect(() => {
+    const fit = () => {
+      document.querySelectorAll('#print-root .print-page').forEach((el) => {
+        el.style.zoom = ''
+        const h = el.getBoundingClientRect().height
+        if (h > PAGE_HEIGHT_PX) el.style.zoom = String(Math.max(MIN_ZOOM, PAGE_HEIGHT_PX / h))
+      })
+    }
+    window.addEventListener('beforeprint', fit)
+    return () => window.removeEventListener('beforeprint', fit)
+  }, [])
 
   return (
     <>
