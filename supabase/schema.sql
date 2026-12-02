@@ -193,7 +193,6 @@ create table sansu_questions (
   difficulty text not null default 'normal',         -- 'easy' | 'normal' | 'hard'
   question_text text not null,
   answer text,
-  image_url text,                                    -- 旧形式（未使用。image_urls に移行ずみ）
   image_urls text[] not null default '{}',
   answer_image_urls text[] not null default '{}',
   source_name text,                                  -- テスト／教材名
