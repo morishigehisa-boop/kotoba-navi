@@ -56,8 +56,8 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
               <h1>{formatMD(p.iso)}</h1>
               {p.events.map((m) => <div key={m.id} className="print-event">🚩 {m.title}</div>)}
               {p.items.length === 0 && <p className="print-none">やることはありません</p>}
-              {/* 優先のものは、教科に関係なく一番上にまとめる（教科名は行の頭に付ける） */}
-              {[['⭐ 優先', p.items.filter((it) => it.task.is_priority), true], ...SUBJECTS.map((s) => [s, p.items.filter((it) => !it.task.is_priority && it.task.subject === s), false])].map(([label, list, withSubject]) => {
+              {/* 「朝やる」→「優先」→ 教科の順。教科に関係なく上にまとめる（教科名は行の頭に付ける） */}
+              {[['🌅 朝やる', p.items.filter((it) => it.task.is_morning), true], ['⭐ 優先', p.items.filter((it) => it.task.is_priority && !it.task.is_morning), true], ...SUBJECTS.map((s) => [s, p.items.filter((it) => !it.task.is_priority && !it.task.is_morning && it.task.subject === s), false])].map(([label, list, withSubject]) => {
                 if (list.length === 0) return null
                 return (
                   <div key={label} className="print-group">

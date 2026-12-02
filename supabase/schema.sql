@@ -149,7 +149,8 @@ create table tasks (
   link_to text check (link_to in ('kotoba', 'sansu')), -- ホームの「始める」ボタンで開くアプリ
   points integer not null default 100 check (points in (10,50,100,150,200)),
   auto_complete boolean not null default false,      -- 連動するアプリの学習を終えたら自動で完了にする
-  is_priority boolean not null default false,        -- 優先表示（子どもの画面で全教科の一番上に出す）
+  is_priority boolean not null default false,        -- 優先表示（子どもの画面で全教科の上に出す）
+  is_morning boolean not null default false,         -- 朝やる（優先よりさらに上に出す）
   created_at timestamptz not null default now(),
   check (end_date is null or end_date >= due_date)
 );

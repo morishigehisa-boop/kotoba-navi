@@ -77,8 +77,10 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
   const nextEvents = useMemo(() => events.filter((e) => e.event_date >= todayISO).slice(0, 2), [events, todayISO])
   const todayLeft = todayItems.filter((i) => !i.late)
   // 優先のものは、遅れている分も含めて一番上にまとめて出す（下の遅れ・教科には二重に出さない）
-  const priorityItems = todayItems.filter((i) => i.task.is_priority)
-  const lateItems = todayItems.filter((i) => i.late && !i.task.is_priority)
+  // 一番上は「朝やる」、その次が「優先」（両方付いているものは「朝やる」だけに出す）
+  const morningItems = todayItems.filter((i) => i.task.is_morning)
+  const priorityItems = todayItems.filter((i) => i.task.is_priority && !i.task.is_morning)
+  const lateItems = todayItems.filter((i) => i.late && !i.task.is_priority && !i.task.is_morning)
   const todayDoneCount = doneToday.filter((i) => !i.late).length
   const todayTotal = todayLeft.length + todayDoneCount
   const lateIsOpen = lateOpen ?? lateItems.length <= LATE_OPEN_LIMIT
@@ -150,7 +152,7 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
         ? '🎉 今日の分は全部終わったよ！'
         : `あと${todayLeft.length}個！頑張ろう`
 
-  const groups = SUBJECTS.map((s) => [s, todayLeft.filter((i) => !i.task.is_priority && i.task.subject === s)]).filter(([, list]) => list.length > 0)
+  const groups = SUBJECTS.map((s) => [s, todayLeft.filter((i) => !i.task.is_priority && !i.task.is_morning && i.task.subject === s)]).filter(([, list]) => list.length > 0)
   const tomorrowDone = tomorrowItems.filter((i) => i.done).length
   const lateDates = [...new Set(lateItems.map((i) => i.date))].sort()
   const rowProps = { onToggle: handleToggle, onOpenApp, onTogglePriority: handleTogglePriority }
@@ -199,6 +201,13 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
       {error && <div className="home-error">{error}</div>}
       {loadFailed && <ErrorView message="やることを開けなかったよ" onRetry={load} />}
       {!loadFailed && tasks === null && <LoadingView />}
+
+      {morningItems.length > 0 && (
+        <section className="task-group priority-group">
+          <div className="task-subject priority-label">🌅 朝やる</div>
+          {morningItems.map((item) => <TaskRow key={completionKey(item.task.id, item.date)} item={item} showSubject onMoveToday={handleMoveToday} {...rowProps} />)}
+        </section>
+      )}
 
       {priorityItems.length > 0 && (
         <section className="task-group priority-group">

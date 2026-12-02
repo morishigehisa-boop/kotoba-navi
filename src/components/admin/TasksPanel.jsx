@@ -9,11 +9,11 @@ import { useToast } from './useToast'
 import { useDragReorder } from './useDragReorder'
 import SubjectFilter from './SubjectFilter'
 
-const emptyForm = () => ({ subject: SUBJECTS[0], title: '', due_date: toISODate(), frequency: 'once', weekdays: [], end_date: '', link_to: '', points: DEFAULT_TASK_POINTS, auto_complete: false, is_priority: false })
+const emptyForm = () => ({ subject: SUBJECTS[0], title: '', due_date: toISODate(), frequency: 'once', weekdays: [], end_date: '', link_to: '', points: DEFAULT_TASK_POINTS, auto_complete: false, is_priority: false, is_morning: false })
 // 登録済みのやること → 入力フォームの値（編集・複製で使う）
 const taskToForm = (t) => ({
   subject: t.subject, title: t.title, due_date: t.due_date, frequency: t.frequency, weekdays: t.weekdays || [],
-  end_date: t.end_date || '', link_to: t.link_to || '', points: taskPoints(t), auto_complete: !!t.auto_complete, is_priority: !!t.is_priority
+  end_date: t.end_date || '', link_to: t.link_to || '', points: taskPoints(t), auto_complete: !!t.auto_complete, is_priority: !!t.is_priority, is_morning: !!t.is_morning
 })
 const SMALL_BTN = { padding: '6px 12px', fontSize: 12 }
 
@@ -81,6 +81,7 @@ export default function TasksPanel() {
           points: form.points,
           auto_complete: !!form.link_to && form.auto_complete, // 開く先がないと自動で完了にできない
           is_priority: form.is_priority,
+          is_morning: form.is_morning,
           // 新規は一番下に追加する
           ...(editingId ? {} : { sort_order: tasks.reduce((m, t) => Math.max(m, t.sort_order), 0) + 1 })
         },
@@ -176,6 +177,12 @@ export default function TasksPanel() {
               </div>
               <div className="task-form-wide">
                 <label className="auto-complete-check">
+                  <input type="checkbox" checked={form.is_morning} onChange={(e) => set({ is_morning: e.target.checked })} />
+                  <span>🌅 朝やる（子どもの画面で、一番上に出す。優先より上）</span>
+                </label>
+              </div>
+              <div className="task-form-wide">
+                <label className="auto-complete-check">
                   <input type="checkbox" checked={form.is_priority} onChange={(e) => set({ is_priority: e.target.checked })} />
                   <span>⭐ 優先する（子どもの画面で、全教科の一番上に出す）</span>
                 </label>
@@ -233,7 +240,7 @@ export default function TasksPanel() {
                     <td className="drag-handle" title="ドラッグして並び替え">⠿</td>
                     <td><span className="pill" style={{ background: SUBJECT_COLORS[t.subject]?.soft, color: SUBJECT_COLORS[t.subject]?.main }}>{SUBJECT_EMOJI[t.subject]} {t.subject}</span></td>
                     <td>
-                      {t.is_priority && <span title="優先" style={{ marginRight: 4 }}>⭐</span>}{t.title}
+                      {t.is_morning && <span title="朝やる" style={{ marginRight: 4 }}>🌅</span>}{t.is_priority && <span title="優先" style={{ marginRight: 4 }}>⭐</span>}{t.title}
                       {t.link_to && <span className="pill pill-ok" style={{ marginLeft: 6 }}>▶ {LINK_APPS[t.link_to]?.label}{t.auto_complete ? '（自動完了）' : ''}</span>}
                     </td>
                     <td>{describeSchedule(t)}</td>
