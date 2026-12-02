@@ -32,8 +32,8 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
 
   // どの日も1ページに収まるよう、はみ出す日だけ縮める。
   // iOS Safari は beforeprint を送らないため、ボタンから直接呼ぶ（PCは beforeprint／print の両方でも呼ぶ）
-  const fit = useCallback(() => {
-    document.querySelectorAll('#print-root .print-page').forEach((el) => {
+  const fit = useCallback((doc = document) => {
+    doc.querySelectorAll('#print-root .print-page').forEach((el) => {
       el.style.zoom = ''
       const h = el.getBoundingClientRect().height
       if (h > PAGE_HEIGHT_PX) el.style.zoom = String(Math.max(MIN_ZOOM, PAGE_HEIGHT_PX / h))
@@ -43,15 +43,38 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
   useEffect(() => {
     const mq = window.matchMedia ? window.matchMedia('print') : null
     const onMq = (e) => { if (e.matches) fit() }
-    window.addEventListener('beforeprint', fit)
+    const onBefore = () => fit()
+    window.addEventListener('beforeprint', onBefore)
     if (mq && mq.addEventListener) mq.addEventListener('change', onMq)
     return () => {
-      window.removeEventListener('beforeprint', fit)
+      window.removeEventListener('beforeprint', onBefore)
       if (mq && mq.removeEventListener) mq.removeEventListener('change', onMq)
     }
   }, [fit])
 
+  // iPhone の Chrome／Firefox／Edge は window.print() が動かないため、
+  // 印刷用だけのページを新しいタブで開き、そこから共有→印刷（またはPDF保存）してもらう
+  function openPrintTab() {
+    const root = document.getElementById('print-root')
+    const w = window.open('', '_blank')
+    if (!root || !w) {
+      alert('新しいタブを開けませんでした。ブラウザのポップアップ許可を確認してください。')
+      return
+    }
+    const head = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((el) => el.outerHTML).join('')
+    w.document.open()
+    w.document.write(`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="${document.baseURI}"><title>やること印刷</title>${head}
+<style>body{margin:0;background:#fff}@media screen{#print-root{position:static!important;width:178mm!important;visibility:visible!important;pointer-events:auto!important;padding:12px}}
+.print-tip{padding:10px 12px;background:#FFF6D8;font-size:14px;line-height:1.6;color:#5A5749}.print-tip button{margin-top:6px;padding:10px 16px;font:inherit;font-weight:700}
+@media print{.print-tip{display:none!important}}</style></head><body>
+<div class="print-tip">印刷するには、ブラウザの共有ボタン（□↑）から「印刷」を選んでください。PDFで保存もできます。<br><button onclick="window.print()">それでも印刷を試す</button></div>
+<div id="print-root">${root.innerHTML}</div></body></html>`)
+    w.document.close()
+    setTimeout(() => fit(w.document), 400) // 読み込み後に、1ページに収まるよう縮める
+  }
+
   function handlePrint() {
+    if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent)) { openPrintTab(); return }
     fit()
     window.print()
   }
