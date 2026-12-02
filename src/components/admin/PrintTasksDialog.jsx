@@ -1,0 +1,83 @@
+import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { SUBJECTS, completionKey, itemsOnDay } from '../../lib/tasks'
+import { addDaysISO, daysBetweenISO, formatMD } from '../../lib/dates'
+
+const MAX_DAYS = 31 // 一度に印刷できる日数（まちがって大量に出さないため）
+
+// 指定した日付のやることを、1日＝1ページで印刷する。
+// 画面には出さず、印刷のときだけ #print-root を表示する（admin.css の @media print）
+export default function PrintTasksDialog({ tasks, completions, moves, milestones, todayISO, onClose }) {
+  const [from, setFrom] = useState(todayISO)
+  const [to, setTo] = useState(todayISO)
+  const [showDone, setShowDone] = useState(true)
+
+  const span = from && to ? daysBetweenISO(from, to) + 1 : 0
+  const valid = span >= 1 && span <= MAX_DAYS
+  const doneKeys = useMemo(() => new Set(completions.map((c) => completionKey(c.task_id, c.occurrence_date))), [completions])
+
+  const pages = useMemo(() => {
+    if (!valid) return []
+    return Array.from({ length: span }, (_, i) => {
+      const iso = addDaysISO(from, i)
+      const items = itemsOnDay(tasks, moves, iso)
+        .map((it) => ({ ...it, done: doneKeys.has(completionKey(it.task.id, it.date)) }))
+        .filter((it) => showDone || !it.done)
+      return { iso, items, events: milestones.filter((m) => m.event_date === iso) }
+    })
+  }, [valid, span, from, tasks, moves, doneKeys, milestones, showDone])
+
+  return (
+    <>
+      <div className="modal-backdrop" onClick={onClose}>
+        <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <h2>🖨 やることを印刷</h2>
+          <p className="cal-note" style={{ marginTop: 0 }}>1日 ＝ 1ページで印刷します。1日だけなら、同じ日を入れてください。</p>
+          <div className="print-fields">
+            <label>はじめの日<input type="date" className="task-date" value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value) }} /></label>
+            <label>おわりの日<input type="date" className="task-date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+          <label className="print-check">
+            <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> 終わったものも載せる（☑で表示）
+          </label>
+          <p className="cal-note">
+            {valid ? `${span}ページ（${formatMD(from)}${span > 1 ? ` 〜 ${formatMD(to)}` : ''}）` : `日付は ${MAX_DAYS} 日以内で、はじめの日 ≦ おわりの日 にしてください。`}
+          </p>
+          <div className="modal-actions">
+            <button className="btn btn-secondary" onClick={onClose}>閉じる</button>
+            <button className="btn btn-primary" disabled={!valid} onClick={() => window.print()}>印刷する</button>
+          </div>
+        </div>
+      </div>
+      {createPortal(
+        <div id="print-root">
+          {pages.map((p) => (
+            <section key={p.iso} className="print-page">
+              <h1>{formatMD(p.iso)}</h1>
+              {p.events.map((m) => <div key={m.id} className="print-event">🚩 {m.title}</div>)}
+              {p.items.length === 0 && <p className="print-none">やることはありません</p>}
+              {SUBJECTS.map((s) => {
+                const list = p.items.filter((it) => it.task.subject === s)
+                if (list.length === 0) return null
+                return (
+                  <div key={s} className="print-group">
+                    <h2>{s}</h2>
+                    <ul>
+                      {list.map(({ task, date, done, movedFrom }) => (
+                        <li key={completionKey(task.id, date)} className={done ? 'done' : ''}>
+                          <span className="print-box">{done ? '☑' : '☐'}</span>
+                          <span>{task.title}{movedFrom && <small>（{formatMD(movedFrom, false)}の分）</small>}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              })}
+            </section>
+          ))}
+        </div>,
+        document.body
+      )}
+    </>
+  )
+}

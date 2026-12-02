@@ -6,6 +6,7 @@ import { LoadingView, ErrorView } from '../common/Status'
 import { useSubjectFilter } from './useSubjectFilter'
 import SubjectFilter from './SubjectFilter'
 import LateTasksPanel from './LateTasksPanel'
+import PrintTasksDialog from './PrintTasksDialog'
 
 const RANGES = [7, 10, 30] // 表示する日数の選び方
 const DEFAULT_RANGE = 10
@@ -29,6 +30,7 @@ export default function TaskCalendarPanel() {
   const [moves, setMoves] = useState([])
   const [milestones, setMilestones] = useState([])
   const [failed, setFailed] = useState(false)
+  const [printing, setPrinting] = useState(false)
   const [subjects, setSubjects] = useSubjectFilter() // 表示する教科（前回の選択を引き継ぐ）
   const [range, setRangeState] = useState(() => {
     const n = Number(loadString(STORAGE_KEYS.adminCalRange))
@@ -106,12 +108,16 @@ export default function TaskCalendarPanel() {
 
       <LateTasksPanel tasks={tasks} completions={completions} moves={moves} todayISO={todayISO} onChanged={reloadTasks} />
 
+      {printing && (
+        <PrintTasksDialog tasks={tasks} completions={completions} moves={moves} milestones={milestones} todayISO={todayISO} onClose={() => setPrinting(false)} />
+      )}
       <SubjectFilter subjects={subjects} onChange={setSubjects} />
       <div className="cal-nav">
         <button className="cal-nav-btn" onClick={() => setOffset((o) => o - range)} aria-label="前の期間">←</button>
         <div className="cal-nav-label">{days[0].label} 〜 {days[days.length - 1].label}</div>
         <button className="cal-nav-btn" onClick={() => setOffset((o) => o + range)} aria-label="次の期間">→</button>
         {offset !== 0 && <button className="cal-chip" onClick={() => setOffset(0)}>今日に戻る</button>}
+        <button className="cal-chip" onClick={() => setPrinting(true)}>🖨 印刷</button>
         <div className="cal-range">
           {RANGES.map((n) => (
             <button key={n} className={`cal-chip ${range === n ? 'on' : ''}`} onClick={() => { setRange(n); setOffset(0) }}>{n}日間</button>
