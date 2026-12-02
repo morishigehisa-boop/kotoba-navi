@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { fetchTasks, fetchTaskCompletions, occursOn, completionKey } from '../../lib/tasks'
+import { fetchTasks, fetchTaskCompletions, fetchTaskMoves, occursOn, completionKey, SKIPPED_DATE } from '../../lib/tasks'
 import { fetchSansuMasteryCounts, MASTERED_STREAK } from '../../lib/sansuApi'
 import { toISODate, addDaysISO } from '../../lib/dates'
 
 const WEEK_DAYS = 7
 
-// 直近7日間（今日をふくむ）の「やること」の達成状況
-function weekStats(tasks, completions) {
+// 直近7日間（今日をふくむ）の「やること」の達成状況。「消す」で外した分は数えない
+function weekStats(tasks, completions, moves) {
+  const skipped = new Set(moves.filter((m) => m.to_date === SKIPPED_DATE).map((m) => completionKey(m.task_id, m.from_date)))
   const done = new Set(completions.map((c) => completionKey(c.task_id, c.occurrence_date)))
   const today = toISODate()
   let total = 0
@@ -14,7 +15,7 @@ function weekStats(tasks, completions) {
   for (let i = 0; i < WEEK_DAYS; i++) {
     const iso = addDaysISO(today, -i)
     for (const t of tasks) {
-      if (!occursOn(t, iso)) continue
+      if (!occursOn(t, iso) || skipped.has(completionKey(t.id, iso))) continue
       total += 1
       if (done.has(completionKey(t.id, iso))) finished += 1
     }
@@ -28,8 +29,8 @@ export default function OverallRecord() {
 
   useEffect(() => {
     let alive = true
-    Promise.all([fetchSansuMasteryCounts(), fetchTasks(), fetchTaskCompletions()])
-      .then(([sansu, tasks, completions]) => { if (alive) setData({ ...sansu, week: weekStats(tasks, completions) }) })
+    Promise.all([fetchSansuMasteryCounts(), fetchTasks(), fetchTaskCompletions(), fetchTaskMoves()])
+      .then(([sansu, tasks, completions, moves]) => { if (alive) setData({ ...sansu, week: weekStats(tasks, completions, moves) }) })
       .catch(console.error)
     return () => { alive = false }
   }, [])
