@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import Character from './Character'
 import { LoadingView, ErrorView } from '../common/Status'
-import { SUBJECTS, SUBJECT_EMOJI, subjectStyle, taskPoints, completionKey, buildHomeTasks, buildTomorrowItems, fetchMilestones, fetchTasks, fetchTaskCompletions, fetchTaskMoves, moveTaskToToday, completeTask, uncompleteTask } from '../../lib/tasks'
+import { SUBJECTS, SUBJECT_EMOJI, subjectStyle, taskPoints, completionKey, buildHomeTasks, buildTomorrowItems, fetchMilestones, fetchTasks, fetchTaskCompletions, fetchTaskMoves, moveTaskToToday, setTaskPriority, completeTask, uncompleteTask } from '../../lib/tasks'
 import { toISODate, formatMD, daysBetweenISO } from '../../lib/dates'
 
 const LATE_OPEN_LIMIT = 5 // おくれている分が これ以下なら、はじめから ひらいておく
 
-function TaskRow({ item, done, soon, noNote, showSubject, onToggle, onOpenApp, onMoveToday }) {
+function TaskRow({ item, done, soon, noNote, showSubject, onToggle, onOpenApp, onMoveToday, onTogglePriority }) {
   const { task } = item
   return (
     <div className={`task-row ${done ? 'done' : ''} ${soon ? 'soon' : ''}`} style={subjectStyle(task.subject)}>
@@ -19,6 +19,9 @@ function TaskRow({ item, done, soon, noNote, showSubject, onToggle, onOpenApp, o
           {(item.movedFrom || (done && item.late)) && <span className="task-note">{formatMD(item.date)} の分</span>}
         </span>
       </button>
+      {!done && !soon && onTogglePriority && (
+        <button className={`task-star ${task.is_priority ? 'on' : ''}`} aria-pressed={!!task.is_priority} aria-label={task.is_priority ? '優先をやめる' : '優先にする'} onClick={() => onTogglePriority(task)}>{task.is_priority ? '⭐' : '☆'}</button>
+      )}
       {!done && !soon && item.late && onMoveToday && (
         <button className="task-move" onClick={() => onMoveToday(item)}>今日にする</button>
       )}
@@ -73,7 +76,9 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
   // 近いイベントを2つ（今日以降）
   const nextEvents = useMemo(() => events.filter((e) => e.event_date >= todayISO).slice(0, 2), [events, todayISO])
   const todayLeft = todayItems.filter((i) => !i.late)
-  const lateItems = todayItems.filter((i) => i.late)
+  // 優先のものは、遅れている分も含めて一番上にまとめて出す（下の遅れ・教科には二重に出さない）
+  const priorityItems = todayItems.filter((i) => i.task.is_priority)
+  const lateItems = todayItems.filter((i) => i.late && !i.task.is_priority)
   const todayDoneCount = doneToday.filter((i) => !i.late).length
   const todayTotal = todayLeft.length + todayDoneCount
   const lateIsOpen = lateOpen ?? lateItems.length <= LATE_OPEN_LIMIT
@@ -108,6 +113,21 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
     onTaskChange(toDone ? 'done' : 'undone', { allTodayDone, points, title })
   }
 
+  // 優先の付け外し（先に画面へ反映して、失敗したら元にもどす）
+  async function handleTogglePriority(task) {
+    const prev = tasks
+    const next = !task.is_priority
+    setTasks(prev.map((t) => (t.id === task.id ? { ...t, is_priority: next } : t)))
+    setError('')
+    try {
+      await setTaskPriority(task.id, next)
+    } catch (e) {
+      console.error(e)
+      setTasks(prev)
+      setError('うまくいかなかったよ。もう一度押してね')
+    }
+  }
+
   // 遅れている1日分を、今日の分にする（先に画面へ反映して、失敗したら元にもどす）
   async function handleMoveToday(item) {
     const prev = moves
@@ -130,10 +150,10 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
         ? '🎉 今日の分は全部終わったよ！'
         : `あと${todayLeft.length}個！頑張ろう`
 
-  const groups = SUBJECTS.map((s) => [s, todayLeft.filter((i) => i.task.subject === s)]).filter(([, list]) => list.length > 0)
+  const groups = SUBJECTS.map((s) => [s, todayLeft.filter((i) => !i.task.is_priority && i.task.subject === s)]).filter(([, list]) => list.length > 0)
   const tomorrowDone = tomorrowItems.filter((i) => i.done).length
   const lateDates = [...new Set(lateItems.map((i) => i.date))].sort()
-  const rowProps = { onToggle: handleToggle, onOpenApp }
+  const rowProps = { onToggle: handleToggle, onOpenApp, onTogglePriority: handleTogglePriority }
 
   return (
     <div className="home">
@@ -179,6 +199,13 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
       {error && <div className="home-error">{error}</div>}
       {loadFailed && <ErrorView message="やることを開けなかったよ" onRetry={load} />}
       {!loadFailed && tasks === null && <LoadingView />}
+
+      {priorityItems.length > 0 && (
+        <section className="task-group priority-group">
+          <div className="task-subject priority-label">⭐ 優先</div>
+          {priorityItems.map((item) => <TaskRow key={completionKey(item.task.id, item.date)} item={item} showSubject onMoveToday={handleMoveToday} {...rowProps} />)}
+        </section>
+      )}
 
       {lateItems.length > 0 && (
         <section className="task-group late-group">

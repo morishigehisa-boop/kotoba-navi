@@ -189,6 +189,10 @@ export async function undoTaskMoves(before) {
 export const moveTaskToToday = (item, todayISO) => moveTaskOccurrences([item], todayISO)
 
 
+// 「優先」の付け外し（子どもの画面・管理画面の両方から使う）
+export const setTaskPriority = (id, isPriority) =>
+  run(supabase.from('tasks').update({ is_priority: isPriority }).eq('id', id))
+
 export const saveTask = (values, id) =>
   run(id ? supabase.from('tasks').update(values).eq('id', id) : supabase.from('tasks').insert(values))
 
