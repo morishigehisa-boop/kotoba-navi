@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SUBJECTS, completionKey, itemsOnDay } from '../../lib/tasks'
 import { addDaysISO, daysBetweenISO, formatMD } from '../../lib/dates'
@@ -30,18 +30,31 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
     })
   }, [valid, span, from, tasks, moves, doneKeys, milestones, showDone])
 
-  // 印刷の直前に、どの日も1ページに収まるよう、はみ出す日だけ縮める
-  useEffect(() => {
-    const fit = () => {
-      document.querySelectorAll('#print-root .print-page').forEach((el) => {
-        el.style.zoom = ''
-        const h = el.getBoundingClientRect().height
-        if (h > PAGE_HEIGHT_PX) el.style.zoom = String(Math.max(MIN_ZOOM, PAGE_HEIGHT_PX / h))
-      })
-    }
-    window.addEventListener('beforeprint', fit)
-    return () => window.removeEventListener('beforeprint', fit)
+  // どの日も1ページに収まるよう、はみ出す日だけ縮める。
+  // iOS Safari は beforeprint を送らないため、ボタンから直接呼ぶ（PCは beforeprint／print の両方でも呼ぶ）
+  const fit = useCallback(() => {
+    document.querySelectorAll('#print-root .print-page').forEach((el) => {
+      el.style.zoom = ''
+      const h = el.getBoundingClientRect().height
+      if (h > PAGE_HEIGHT_PX) el.style.zoom = String(Math.max(MIN_ZOOM, PAGE_HEIGHT_PX / h))
+    })
   }, [])
+
+  useEffect(() => {
+    const mq = window.matchMedia ? window.matchMedia('print') : null
+    const onMq = (e) => { if (e.matches) fit() }
+    window.addEventListener('beforeprint', fit)
+    if (mq && mq.addEventListener) mq.addEventListener('change', onMq)
+    return () => {
+      window.removeEventListener('beforeprint', fit)
+      if (mq && mq.removeEventListener) mq.removeEventListener('change', onMq)
+    }
+  }, [fit])
+
+  function handlePrint() {
+    fit()
+    window.print()
+  }
 
   return (
     <>
@@ -61,7 +74,7 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
           </p>
           <div className="modal-actions">
             <button className="btn btn-secondary" onClick={onClose}>閉じる</button>
-            <button className="btn btn-primary" disabled={!valid} onClick={() => window.print()}>印刷する</button>
+            <button className="btn btn-primary" disabled={!valid} onClick={handlePrint}>印刷する</button>
           </div>
         </div>
       </div>
