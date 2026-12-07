@@ -6,6 +6,7 @@ export const STORAGE_KEYS = {
   taskBonusDate: 'kotoba_navi_task_bonus_date', // 「今日のやることを全部達成」ボーナスをもらった日
   sansuCounted: 'kotoba_navi_sansu_counted', // すごろくに数えた、さんすうの習得問題ID
   sansuResume: 'kotoba_navi_sansu_resume', // さんすうの「つづきから」
+  kanjiGrade: 'kotoba_navi_kanji_grade', // 漢字ナビで選んでいる学年（5 or 6）
   adminArea: 'kotoba_navi_admin_area',
   adminSubjects: 'kotoba_navi_admin_subjects',
   adminCalRange: 'kotoba_navi_admin_cal_range',

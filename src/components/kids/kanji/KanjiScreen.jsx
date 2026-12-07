@@ -10,6 +10,7 @@ import {
   buildTodayCards, weakCardsForPractice, weakKanjiList, questionCode, buildPrintHtml, openPrintWindow
 } from '../../../lib/kanji'
 import { shuffle } from '../../../lib/utils'
+import { loadString, saveString, STORAGE_KEYS } from '../../../lib/storage'
 import { formatMD, toISODate } from '../../../lib/dates'
 import './kanji.css'
 
@@ -22,6 +23,7 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
   const [progress, setProgress] = useState([])
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState('today')
+  const [grade, setGradeState] = useState(() => (loadString(STORAGE_KEYS.kanjiGrade) === '6' ? 6 : 5))
   const [session, setSession] = useState(null)
   const [showQuit, setShowQuit] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -34,8 +36,15 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
   }
   useEffect(load, [])
 
+  function setGrade(g) {
+    setGradeState(g)
+    saveString(STORAGE_KEYS.kanjiGrade, String(g))
+  }
+
   const pmap = useMemo(() => progressMap(progress), [progress])
-  const today = useMemo(() => (items ? buildTodayCards(items, pmap) : null), [items, pmap])
+  // 選んでいる学年の漢字だけを、今日の分・マップ・にがて・印刷に使う
+  const gradeItems = useMemo(() => (items ? items.filter((k) => (k.grade || 5) === grade) : null), [items, grade])
+  const today = useMemo(() => (gradeItems ? buildTodayCards(gradeItems, pmap) : null), [gradeItems, pmap])
 
   useEffect(() => { onStageChange(session && !session.finished ? 'study' : 'idle') }, [session, onStageChange])
   useEffect(() => () => onStageChange('idle'), [onStageChange])
@@ -79,7 +88,7 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
   }
 
   if (loadError) return <ErrorView onRetry={load} />
-  if (!items || !today) return <LoadingView />
+  if (!items || !gradeItems || !today) return <LoadingView />
 
   if (session && session.finished) {
     return <KanjiResult session={session} onFinished={onFinished} onBack={() => setSession(null)} />
@@ -96,18 +105,23 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
     )
   }
 
-  const mastered = countMastered(items, pmap)
+  const mastered = countMastered(gradeItems, pmap)
   return (
     <div className="kj">
+      <div className="kj-grades" role="tablist" aria-label="学年">
+        {[5, 6].map((g) => (
+          <button key={g} role="tab" aria-selected={grade === g} className={`kj-grade ${grade === g ? 'on' : ''}`} onClick={() => setGrade(g)}>{g}年生</button>
+        ))}
+      </div>
       <div className="sub-tabs" role="tablist">
         {[['today', '✏️ 今日'], ['map', '🗺️ マップ'], ['weak', '💪 にがて'], ['print', '🖨 印刷']].map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={`sub-tab ${tab === key ? 'on' : ''}`} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
-      {tab === 'today' && <TodayTab items={items} pmap={pmap} today={today} mastered={mastered} onStart={start} />}
-      {tab === 'map' && <MapTab items={items} pmap={pmap} mastered={mastered} />}
-      {tab === 'weak' && <WeakTab items={items} pmap={pmap} onStart={start} />}
-      {tab === 'print' && <PrintTab items={items} pmap={pmap} today={today} />}
+      {tab === 'today' && <TodayTab items={gradeItems} pmap={pmap} today={today} mastered={mastered} onStart={start} />}
+      {tab === 'map' && <MapTab key={grade} items={gradeItems} pmap={pmap} mastered={mastered} />}
+      {tab === 'weak' && <WeakTab items={gradeItems} pmap={pmap} onStart={start} />}
+      {tab === 'print' && <PrintTab key={grade} items={gradeItems} grade={grade} pmap={pmap} today={today} />}
     </div>
   )
 }
@@ -215,7 +229,7 @@ function MapTab({ items, pmap, mastered }) {
   return (
     <div>
       <div className="kj-progress">
-        <div className="kj-progress-top"><span>5年生の漢字</span><b>完璧 {mastered} / {items.length}</b></div>
+        <div className="kj-progress-top"><span>漢字マップ</span><b>完璧 {mastered} / {items.length}</b></div>
         <div className="progress-wrap"><div className="progress-bar" style={{ width: `${Math.round((mastered / items.length) * 100)}%` }} /></div>
       </div>
       <div className="kj-grid">
@@ -268,7 +282,7 @@ function WeakTab({ items, pmap, onStart }) {
 }
 
 // 書き取りテストの印刷。印刷して解き、赤ペンで○×をつけた紙は、写真にとって登録できる（コードで問題を見分ける）
-function PrintTab({ items, pmap, today }) {
+function PrintTab({ items, grade, pmap, today }) {
   const [source, setSource] = useState('today')
   const [kind, setKind] = useState('write')
   const [from, setFrom] = useState(1)
@@ -279,14 +293,14 @@ function PrintTab({ items, pmap, today }) {
     let kanji
     if (source === 'today') kanji = [...new Map(today.cards.map((c) => [c.kanji.id, c.kanji])).values()]
     else if (source === 'weak') kanji = weakKanjiList(items, pmap)
-    else kanji = items.filter((k) => k.id >= Number(from) && k.id <= Number(to))
+    else kanji = items.slice(Math.max(0, Number(from) - 1), Math.max(0, Number(to)))
     const modes = kind === 'both' ? ['write', 'read'] : [kind]
     return kanji.flatMap((k) => modes.map((mode) => ({ kanji: k, mode }))).slice(0, PRINT_MAX)
   }, [source, kind, from, to, items, pmap, today])
 
   function print() {
     setError('')
-    const html = buildPrintHtml(cards, { title: '漢字テスト', dateText: formatMD(toISODate()) })
+    const html = buildPrintHtml(cards, { title: `漢字テスト（${grade}年）`, dateText: formatMD(toISODate()) })
     if (!openPrintWindow(html)) setError('新しいタブを開けませんでした。ポップアップをゆるして、もう一度おしてください。')
   }
 

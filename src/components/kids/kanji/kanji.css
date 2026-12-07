@@ -38,3 +38,7 @@
 .kj-pad-guide { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#EFE3CB, #EFE3CB) center / 1px 100% no-repeat, linear-gradient(#EFE3CB, #EFE3CB) center / 100% 1px no-repeat; }
 .kj-pad-canvas { display: block; width: 100%; touch-action: none; position: relative; }
 .kj-pad-clear { position: absolute; right: 8px; top: 8px; border: none; background: #fff; border-radius: 10px; padding: 6px 12px; font-family: inherit; font-size: 13px; font-weight: 800; color: var(--ink-soft); box-shadow: 0 2px 0 rgba(0,0,0,0.08); cursor: pointer; }
+
+.kj-grades { display: flex; gap: 6px; margin-bottom: 10px; }
+.kj-grade { flex: 1; min-height: 40px; border: 2px solid #E8DCC0; border-radius: 12px; background: #fff; color: var(--ink-soft); font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.kj-grade.on { border-color: var(--purple); background: #EEEDFE; color: var(--purple); }
