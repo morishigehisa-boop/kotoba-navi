@@ -5,6 +5,7 @@ import RoomBackground from './RoomBackground'
 import BottomNav from './BottomNav'
 import HomeScreen from './HomeScreen'
 import SansuScreen from './SansuScreen'
+import KanjiScreen from './kanji/KanjiScreen'
 import RecordScreen from './RecordScreen'
 import OverallRecord from './OverallRecord'
 import PointHistory from './PointHistory'
@@ -39,11 +40,11 @@ function claimTaskBonus() {
 }
 
 // 下のメニューのどれを光らせるか（画面 → メニュー）
-const NAV_OF_SCREEN = { home: 'home', select: 'kotoba', quiz: 'kotoba', sansu: 'sansu', record: 'record', shop: 'shop' }
+const NAV_OF_SCREEN = { home: 'home', select: 'kotoba', quiz: 'kotoba', sansu: 'sansu', kanji: 'kanji', record: 'record', shop: 'shop' }
 
 /**
  * 子ども画面全体。画面の切りかえと、学習 → ごほうび（ポイント・連続日数・すごろく・やること）のつなぎ役。
- * 画面: 'home' | 'select'（ことばナビのはじめ）| 'quiz' | 'sansu' | 'record' | 'shop'
+ * 画面: 'home' | 'select'（ことばナビのはじめ）| 'quiz' | 'sansu' | 'kanji' | 'record' | 'shop'
  */
 export default function KidsApp({ initialScreen = 'home' }) {
   const [loading, setLoading] = useState(true)
@@ -54,6 +55,7 @@ export default function KidsApp({ initialScreen = 'home' }) {
   const [backTo, setBackTo] = useState('home') // きろく・ショップの「もどる」先
   const [recordTab, setRecordTab] = useState('record') // きろく画面の中の切り替え：'record'（がんばり記録）／'sugoroku'
   const [sansuStage, setSansuStage] = useState('setup') // さんすうナビの 'setup' | 'study' | 'result'（学習中は下のメニューを隠す）
+  const [kanjiStage, setKanjiStage] = useState('idle') // 漢字ナビの 'idle' | 'study'（学習中は下のメニューを隠す）
 
   const [mascot, setMascot] = useState({ state: 'idle', text: '' })
   const [confettiOn, setConfettiOn] = useState(false)
@@ -214,6 +216,28 @@ export default function KidsApp({ initialScreen = 'home' }) {
     setMascot({ state: 'happy', text: '最後までできたね！すごい！' })
   }
 
+  // ---- 漢字ナビ（ことばナビ・さんすうナビと同じポイント・連続日数にためる） ----
+  function handleKanjiAnswered(isCorrect) {
+    rewards.creditTodayActivity()
+    if (isCorrect) {
+      rewards.addPoints(POINTS.correct, 'other', '漢字ナビ 正解') // point_logs の source に 'kanji' はないため 'other'
+      rewards.addWeeklyCount()
+      playCorrect()
+      setMascot(happyMascot())
+    } else {
+      playWrong()
+      setMascot(SAD_MASCOT)
+    }
+  }
+
+  function handleKanjiFinished({ kind, correct, total }) {
+    rewards.addPoints(POINTS.finishBonus, 'bonus', '漢字ナビ 最後までできた')
+    if (kind === 'today') autoCompleteLinkedTask('kanji') // 「今日の漢字」を終えたら、連動するやることを完了にする
+    playFanfareBig()
+    celebrate()
+    setMascot({ state: 'happy', text: total > 0 && correct === total ? '全問せいかい！すごい！' : '最後までできたね！すごい！' })
+  }
+
   // ---- やること（ホーム） ----
   function showPointToast(n) {
     clearTimeout(pointToastTimer.current)
@@ -264,6 +288,9 @@ export default function KidsApp({ initialScreen = 'home' }) {
     else if (key === 'sansu') {
       setScreen('sansu')
       setMascot({ state: 'idle', text: 'さんすうも一緒に頑張ろう！' })
+    } else if (key === 'kanji') {
+      setScreen('kanji')
+      setMascot({ state: 'idle', text: '漢字もおぼえちゃおう！' })
     } else if (key === 'record' || key === 'shop') {
       setBackTo(screen) // 「もどる」で今いた画面に戻れるようにする
       setScreen(key)
@@ -274,11 +301,12 @@ export default function KidsApp({ initialScreen = 'home' }) {
   if (loading || !progress) return <div className="app"><LoadingView /></div>
 
   const sansuStudying = screen === 'sansu' && sansuStage === 'study'
+  const kanjiStudying = screen === 'kanji' && kanjiStage === 'study'
   const quizStudying = screen === 'quiz' && !session.finished
   // 学習中（ことばナビ・さんすうナビの出題）は、下のメニューを隠して集中できるようにする
-  const showNav = !quizStudying && !sansuStudying
+  const showNav = !quizStudying && !sansuStudying && !kanjiStudying
   // 問題を解いている間は、小さなキャラ＋ふきだしの1行だけ出す。ホーム・すごろくはキャラを自分で表示する
-  const showMascotStrip = screen === 'quiz' || sansuStudying
+  const showMascotStrip = screen === 'quiz' || sansuStudying || kanjiStudying
   const showMascotZone = !showMascotStrip && screen !== 'home' && !(screen === 'record' && recordTab === 'sugoroku')
   const characterProps = { character: progress.active_character, state: mascot.state, accessory: progress.equipped_item }
   const goBack = () => setScreen(backTo)
@@ -400,6 +428,15 @@ export default function KidsApp({ initialScreen = 'home' }) {
           onMastered={handleSansuMastered}
           onFinished={handleSansuFinished}
           onGoHome={() => setScreen('home')}
+        />
+      )}
+
+      {screen === 'kanji' && (
+        <KanjiScreen
+          onStageChange={setKanjiStage}
+          onAnswered={handleKanjiAnswered}
+          onFinished={handleKanjiFinished}
+          onMascot={(text) => setMascot({ state: 'idle', text })}
         />
       )}
 

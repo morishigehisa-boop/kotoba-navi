@@ -11,7 +11,7 @@ const TIER_THRESHOLDS = [
   { maxDays: 30, mode: 'split' }     // 残り30日以内：均等割り（これより先は今日の対象外）
 ]
 
-const BOX_INTERVAL_DAYS = [0, 2, 4, 7, 14] // ライトナー式：箱ごとの復習間隔（日）
+export const BOX_INTERVAL_DAYS = [0, 2, 4, 7, 14] // ライトナー式：箱ごとの復習間隔（日）
 export const MASTERED_BOX = 4 // 4回連続正解で「完璧」
 
 // 定着度の5段階（未正解・1回・2回連続・3回連続・完璧）。short はグラフの説明（title）用

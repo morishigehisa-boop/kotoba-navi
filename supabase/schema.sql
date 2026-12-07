@@ -146,7 +146,7 @@ create table tasks (
   end_date date,
   is_active boolean not null default true,
   sort_order integer not null default 0,             -- 管理画面での並び順（1始まり）
-  link_to text check (link_to in ('kotoba', 'sansu')), -- ホームの「始める」ボタンで開くアプリ
+  link_to text check (link_to in ('kotoba', 'sansu', 'kanji')), -- ホームの「始める」ボタンで開くアプリ（漢字ナビのテーブルは kanji.sql）
   points integer not null default 100 check (points in (10,50,100,150,200)),
   auto_complete boolean not null default false,      -- 連動するアプリの学習を終えたら自動で完了にする
   is_priority boolean not null default false,        -- 優先表示（子どもの画面で全教科の上に出す）

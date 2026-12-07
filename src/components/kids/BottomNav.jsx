@@ -2,6 +2,7 @@ const ITEMS = [
   { key: 'home', icon: '🏠', label: 'ホーム' },
   { key: 'kotoba', icon: '📚', label: 'ことば' },
   { key: 'sansu', icon: '🔢', label: 'さんすう' },
+  { key: 'kanji', icon: '✏️', label: 'かんじ' },
   { key: 'record', icon: '📊', label: 'きろく' },
   { key: 'shop', icon: '🛍️', label: 'ショップ' }
 ]

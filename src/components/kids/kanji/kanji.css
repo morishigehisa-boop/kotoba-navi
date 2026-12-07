@@ -1,0 +1,40 @@
+/* 漢字ナビ */
+.kj .sub-tab { font-size: 13px; padding: 0 2px; }
+.kj-hero { text-align: center; align-items: center; }
+.kj-hero-title { font-size: 16px; font-weight: 800; color: var(--ink); }
+.kj-hero-count { font-size: 46px; font-weight: 800; color: var(--fox-dark); margin: 6px 0; }
+.kj-more { background: #fff; color: var(--fox-dark); border: 2px solid var(--fox); }
+.kj-progress { background: var(--card); border-radius: 18px; padding: 12px 14px; margin-top: 14px; box-shadow: 0 3px 0 rgba(0,0,0,0.06); }
+.kj-progress-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--ink-soft); margin-bottom: 8px; }
+.kj-progress-top b { color: var(--fox-dark); }
+.kj-answer { width: 100%; margin-top: 14px; padding-top: 12px; border-top: 2px dashed #EFE3CB; text-align: center; }
+.kj-big { font-size: 40px; letter-spacing: 4px; }
+.kj-target { color: var(--bad-dark); }
+.kj-yomi { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 13px; color: var(--ink-soft); font-weight: 700; margin-top: 8px; }
+.kj-ch { font-size: 26px; color: var(--ink); }
+.kj-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.kj-chip { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #FFF1DA; color: var(--fox-dark); font-size: 22px; font-weight: 800; }
+.kj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; margin-top: 14px; }
+.kj-cell { aspect-ratio: 1; border: 1px solid #EFE3CB; border-radius: 8px; font-family: inherit; font-size: 20px; font-weight: 800; color: var(--ink); cursor: pointer; padding: 0; }
+.kj-cell.new { border-style: dashed; color: var(--ink-soft); }
+.kj-cell.sel { outline: 3px solid var(--purple); outline-offset: 1px; }
+.kj-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; font-weight: 700; color: var(--ink-soft); margin-top: 10px; }
+.kj-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.kj-detail { flex-direction: row; align-items: center; gap: 16px; text-align: left; margin-top: 14px; padding: 18px; }
+.kj-detail-ch { font-size: 64px; font-weight: 800; line-height: 1; color: var(--ink); }
+.kj-detail-body { font-size: 14px; font-weight: 700; line-height: 1.7; }
+.kj-detail-lv { color: var(--fox-dark); }
+.kj-detail-lv small { display: block; color: var(--ink-soft); font-weight: 500; }
+.kj-print { align-items: stretch; text-align: left; }
+.kj-field { margin-top: 14px; }
+.kj-field-label { font-size: 12px; font-weight: 800; color: var(--ink-soft); margin-bottom: 6px; }
+.kj-radios { display: flex; gap: 6px; flex-wrap: wrap; }
+.kj-radios label { flex: 1; min-width: 90px; text-align: center; padding: 10px 6px; border: 2px solid #E8DCC0; border-radius: 12px; font-size: 14px; font-weight: 800; color: var(--ink-soft); cursor: pointer; background: #fff; }
+.kj-radios label.on { border-color: var(--fox); color: var(--fox-dark); background: #FFF1DA; }
+.kj-radios input { display: none; }
+.kj-range { margin-top: 8px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.kj-range input { width: 70px; font-size: 16px; padding: 8px; border: 2px solid #E8DCC0; border-radius: 10px; font-family: inherit; }
+.kj-pad { position: relative; width: 100%; margin-top: 8px; background: #FFFDF6; border: 2px solid #E8DCC0; border-radius: 14px; overflow: hidden; }
+.kj-pad-guide { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#EFE3CB, #EFE3CB) center / 1px 100% no-repeat, linear-gradient(#EFE3CB, #EFE3CB) center / 100% 1px no-repeat; }
+.kj-pad-canvas { display: block; width: 100%; touch-action: none; position: relative; }
+.kj-pad-clear { position: absolute; right: 8px; top: 8px; border: none; background: #fff; border-radius: 10px; padding: 6px 12px; font-family: inherit; font-size: 13px; font-weight: 800; color: var(--ink-soft); box-shadow: 0 2px 0 rgba(0,0,0,0.08); cursor: pointer; }

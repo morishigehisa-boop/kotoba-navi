@@ -27,7 +27,8 @@ const UPCOMING_DAYS = 3
 // ホームの「始める」ボタンで開くアプリ（tasks.link_to の値）。autoLabel＝自動完了になるタイミング
 export const LINK_APPS = {
   kotoba: { label: 'ことばナビ', emoji: '📚', autoLabel: 'ことばナビの「今日やる問題」を終えたとき' },
-  sansu: { label: 'さんすうナビ', emoji: '🔢', autoLabel: 'さんすうナビを最後までやったとき' }
+  sansu: { label: 'さんすうナビ', emoji: '🔢', autoLabel: 'さんすうナビを最後までやったとき' },
+  kanji: { label: '漢字ナビ', emoji: '✏️', autoLabel: '漢字ナビの「今日の漢字」を終えたとき' }
 }
 
 // ポイントの選択肢（登録画面）と初期値。DBの check 制約（10,50,100,150,200）と合わせる
