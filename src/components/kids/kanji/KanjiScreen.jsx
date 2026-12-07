@@ -4,9 +4,9 @@ import AnswerButtons, { StudyHeader } from '../AnswerButtons'
 import { QuitConfirm } from '../ModalCard'
 import { LoadingView, ErrorView } from '../../common/Status'
 import { BOX_LEVELS } from '../../../lib/today'
-import { fetchKanjiItems, fetchKanjiProgress, recordKanjiAnswer } from '../../../lib/kanjiApi'
+import { fetchKanjiItems, fetchKanjiProgress, fetchKanjiSettings, DEFAULT_KANJI_SETTINGS, recordKanjiAnswer } from '../../../lib/kanjiApi'
 import {
-  MODES, NEW_PER_DAY, PRINT_MAX, progressKey, progressMap, kanjiLevel, countMastered, levelColor, levelLabel,
+  MODES, PRINT_MAX, progressKey, progressMap, kanjiLevel, countMastered, levelColor, levelLabel,
   buildTodayCards, weakCardsForPractice, weakKanjiList, questionCode, buildPrintHtml, openPrintWindow
 } from '../../../lib/kanji'
 import { shuffle } from '../../../lib/utils'
@@ -21,6 +21,7 @@ import './kanji.css'
 export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onMascot }) {
   const [items, setItems] = useState(null)
   const [progress, setProgress] = useState([])
+  const [settings, setSettings] = useState(DEFAULT_KANJI_SETTINGS)
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState('today')
   const [grade, setGradeState] = useState(() => (loadString(STORAGE_KEYS.kanjiGrade) === '6' ? 6 : 5))
@@ -30,8 +31,8 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
 
   function load() {
     setLoadError(false)
-    Promise.all([fetchKanjiItems(), fetchKanjiProgress()])
-      .then(([k, p]) => { setItems(k); setProgress(p) })
+    Promise.all([fetchKanjiItems(), fetchKanjiProgress(), fetchKanjiSettings()])
+      .then(([k, p, st]) => { setItems(k); setProgress(p); setSettings(st) })
       .catch((e) => { console.error(e); setLoadError(true) })
   }
   useEffect(load, [])
@@ -44,7 +45,7 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
   const pmap = useMemo(() => progressMap(progress), [progress])
   // 選んでいる学年の漢字だけを、今日の分・マップ・にがて・印刷に使う
   const gradeItems = useMemo(() => (items ? items.filter((k) => (k.grade || 5) === grade) : null), [items, grade])
-  const today = useMemo(() => (gradeItems ? buildTodayCards(gradeItems, pmap) : null), [gradeItems, pmap])
+  const today = useMemo(() => (gradeItems ? buildTodayCards(gradeItems, pmap, new Date(), settings.new_per_day, settings.review_limit) : null), [gradeItems, pmap, settings])
 
   useEffect(() => { onStageChange(session && !session.finished ? 'study' : 'idle') }, [session, onStageChange])
   useEffect(() => () => onStageChange('idle'), [onStageChange])
@@ -118,7 +119,7 @@ export default function KanjiScreen({ onStageChange, onAnswered, onFinished, onM
           <button key={key} role="tab" aria-selected={tab === key} className={`sub-tab ${tab === key ? 'on' : ''}`} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
-      {tab === 'today' && <TodayTab items={gradeItems} pmap={pmap} today={today} mastered={mastered} onStart={start} />}
+      {tab === 'today' && <TodayTab items={gradeItems} pmap={pmap} today={today} settings={settings} mastered={mastered} onStart={start} />}
       {tab === 'map' && <MapTab key={grade} items={gradeItems} pmap={pmap} mastered={mastered} />}
       {tab === 'weak' && <WeakTab items={gradeItems} pmap={pmap} onStart={start} />}
       {tab === 'print' && <PrintTab key={grade} items={gradeItems} grade={grade} pmap={pmap} today={today} />}
@@ -186,8 +187,9 @@ function KanjiResult({ session, onFinished, onBack }) {
   )
 }
 
-function TodayTab({ items, pmap, today, mastered, onStart }) {
-  const nextNew = useMemo(() => buildTodayCards(items, pmap, new Date(), NEW_PER_DAY + 5), [items, pmap])
+function TodayTab({ items, pmap, today, settings, mastered, onStart }) {
+  const moreCount = Math.max(settings.new_per_day, 3) + 5
+  const nextNew = useMemo(() => buildTodayCards(items, pmap, new Date(), moreCount, 0), [items, pmap, moreCount])
   return (
     <div>
       <div className="card kj-hero">
@@ -206,7 +208,7 @@ function TodayTab({ items, pmap, today, mastered, onStart }) {
         )}
       </div>
       {today.cards.length === 0 && nextNew.cards.length > 0 && (
-        <button className="btn kj-more" onClick={() => onStart('extra', nextNew.cards)}>もっとやる（あたらしい漢字を {NEW_PER_DAY + 5} 字）</button>
+        <button className="btn kj-more" onClick={() => onStart('extra', nextNew.cards)}>もっとやる（あたらしい漢字を {moreCount} 字）</button>
       )}
       <div className="kj-progress">
         <div className="kj-progress-top"><span>完璧になった漢字</span><b>{mastered} / {items.length}</b></div>

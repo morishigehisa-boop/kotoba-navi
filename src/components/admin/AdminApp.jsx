@@ -15,12 +15,14 @@ import ListPanel from './kotoba/ListPanel'
 import MakePanel from './kotoba/MakePanel'
 import SetsPanel from './kotoba/SetsPanel'
 import ImportPanel from './kotoba/ImportPanel'
+import KanjiAdmin from './kanji/KanjiAdmin'
 import './admin.css'
 
 // 管理画面は「ホーム（やること）」と「ことばナビ」に分ける（さんすうナビはCSSが衝突しないよう別ページ /admin/sansu）
 const AREAS = [
   ['home', '🏠 ホーム（やること）'],
-  ['kotoba', '📚 ことばナビ']
+  ['kotoba', '📚 ことばナビ'],
+  ['kanji', '✏️ 漢字ナビ']
 ]
 const HOME_TABS = [
   ['calendar', '📅 予定カレンダー'],
@@ -49,7 +51,7 @@ function Tabs({ tabs, active, onChange }) {
 
 export default function AdminApp() {
   // 最後に開いた方（ホーム／ことばナビ）を覚えておく
-  const [area, setAreaState] = useState(() => (loadString(STORAGE_KEYS.adminArea) === 'home' ? 'home' : 'kotoba'))
+  const [area, setAreaState] = useState(() => (['home', 'kanji'].includes(loadString(STORAGE_KEYS.adminArea)) ? loadString(STORAGE_KEYS.adminArea) : 'kotoba'))
   const setArea = (a) => { setAreaState(a); saveString(STORAGE_KEYS.adminArea, a) }
   const [homeTab, setHomeTab] = useState('calendar')
 
@@ -77,6 +79,7 @@ export default function AdminApp() {
         </>
       )}
       {area === 'kotoba' && <KotobaAdmin />}
+      {area === 'kanji' && <KanjiAdmin />}
     </div>
   )
 }

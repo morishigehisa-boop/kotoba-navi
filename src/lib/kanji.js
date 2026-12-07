@@ -2,8 +2,8 @@
 import { BOX_LEVELS, BOX_INTERVAL_DAYS, MASTERED_BOX, boxOf } from './today'
 
 export const MODES = { read: '読み', write: '書き取り' }
-export const NEW_PER_DAY = 3 // 1日に新しく出す漢字の数（読み＋書きで1字につき2問）
-const REVIEW_LIMIT = 12 // 1日にくり返す復習の最大数
+export const NEW_PER_DAY = 3 // 1日に新しく出す漢字の数の初期値（読み＋書きで1字につき2問）
+const REVIEW_LIMIT = 12 // 1日にくり返す復習の最大数（管理画面の設定で変えられる。これは初期値）
 export const WEAK_WRONG_COUNT = 2 // 間違いがこの回数以上で、まだ完璧でないものを「にがて」とする
 const WEAK_LIMIT = 15
 export const PRINT_MAX = 40
@@ -28,7 +28,7 @@ export function kanjiLevel(kanjiId, pmap) {
 export const countMastered = (items, pmap) => items.filter((k) => kanjiLevel(k.id, pmap) === MASTERED_BOX).length
 
 // 今日の分：復習の時期が来た問題（定着度の低い順）→ 新しい漢字（番号順）
-export function buildTodayCards(items, pmap, now = new Date(), newCount = NEW_PER_DAY) {
+export function buildTodayCards(items, pmap, now = new Date(), newCount = NEW_PER_DAY, reviewLimit = REVIEW_LIMIT) {
   const due = []
   const started = new Set()
   items.forEach((k) => {
@@ -49,7 +49,7 @@ export function buildTodayCards(items, pmap, now = new Date(), newCount = NEW_PE
     })
   })
   due.sort((a, b) => a.box - b.box || a.at - b.at)
-  const reviews = due.slice(0, REVIEW_LIMIT)
+  const reviews = due.slice(0, reviewLimit)
   const fresh = items.filter((k) => !started.has(k.id)).slice(0, newCount)
   const news = fresh.flatMap((k) => [{ kanji: k, mode: 'read' }, { kanji: k, mode: 'write' }])
   return { cards: [...reviews, ...news].map(({ kanji, mode }) => ({ kanji, mode })), reviewCount: reviews.length, newCount: fresh.length, dueTotal: due.length }
