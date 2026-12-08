@@ -1,6 +1,5 @@
 import { useMemo } from 'react'
-import { BOX_LEVELS } from '../../../lib/today'
-import { progressMap, progressKey, kanjiLevel, weakKanjiList, MODES } from '../../../lib/kanji'
+import { progressMap, progressKey, kanjiLevel, weakKanjiList, MODES, KANJI_LEVELS, MASTERED_BOX } from '../../../lib/kanji'
 
 // 進み具合：学年ごとの定着度の数と、にがてな字
 export default function StatsPanel({ items, progress, logs }) {
@@ -9,7 +8,7 @@ export default function StatsPanel({ items, progress, logs }) {
 
   const grades = [5, 6].map((g) => {
     const list = items.filter((k) => k.grade === g)
-    const counts = BOX_LEVELS.map(() => 0)
+    const counts = KANJI_LEVELS.map(() => 0)
     let untouched = 0
     list.forEach((k) => {
       const lv = kanjiLevel(k.id, pmap)
@@ -40,14 +39,14 @@ export default function StatsPanel({ items, progress, logs }) {
         <div className="table-scroll">
           <table>
             <thead>
-              <tr><th>学年</th><th>字数</th><th>まだ</th>{BOX_LEVELS.map((l) => <th key={l.short}>{l.short}</th>)}<th>完璧の割合</th></tr>
+              <tr><th>学年</th><th>字数</th><th>まだ</th>{KANJI_LEVELS.map((l) => <th key={l.short}>{l.short}</th>)}<th>完璧の割合</th></tr>
             </thead>
             <tbody>
               {grades.map(({ g, total, counts, untouched }) => (
                 <tr key={g}>
                   <td>{g}年生</td><td>{total}</td><td>{untouched}</td>
                   {counts.map((c, i) => <td key={i}>{c}</td>)}
-                  <td><b>{total ? Math.round((counts[4] / total) * 100) : 0}%</b></td>
+                  <td><b>{total ? Math.round((counts[MASTERED_BOX] / total) * 100) : 0}%</b></td>
                 </tr>
               ))}
             </tbody>

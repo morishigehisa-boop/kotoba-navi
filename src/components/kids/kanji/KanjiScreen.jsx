@@ -3,10 +3,9 @@ import HandwritingPad from './HandwritingPad'
 import AnswerButtons, { StudyHeader } from '../AnswerButtons'
 import { QuitConfirm } from '../ModalCard'
 import { LoadingView, ErrorView } from '../../common/Status'
-import { BOX_LEVELS } from '../../../lib/today'
 import { fetchKanjiItems, fetchKanjiProgress, fetchKanjiSettings, DEFAULT_KANJI_SETTINGS, recordKanjiAnswer } from '../../../lib/kanjiApi'
 import {
-  MODES, PRINT_MAX, progressKey, progressMap, kanjiLevel, countMastered, levelColor, levelLabel,
+  MODES, PRINT_MAX, KANJI_LEVELS, progressKey, progressMap, kanjiLevel, countMastered, levelColor, levelLabel,
   buildTodayCards, weakCardsForPractice, weakKanjiList, questionCode, buildPrintHtml, openPrintWindow
 } from '../../../lib/kanji'
 import { shuffle } from '../../../lib/utils'
@@ -221,7 +220,7 @@ function TodayTab({ items, pmap, today, settings, mastered, onStart }) {
 function MapTab({ items, pmap, mastered }) {
   const [selected, setSelected] = useState(null)
   const sel = selected && items.find((k) => k.id === selected)
-  const counts = BOX_LEVELS.map(() => 0)
+  const counts = KANJI_LEVELS.map(() => 0)
   let untouched = 0
   items.forEach((k) => {
     const lv = kanjiLevel(k.id, pmap)
@@ -244,7 +243,7 @@ function MapTab({ items, pmap, mastered }) {
       </div>
       <div className="kj-legend">
         <span><i style={{ background: '#fff', border: '1px dashed #cdbf9f' }} />まだ {untouched}</span>
-        {BOX_LEVELS.map((l, i) => <span key={l.short}><i style={{ background: l.color }} />{l.short} {counts[i]}</span>)}
+        {KANJI_LEVELS.map((l, i) => <span key={l.short}><i style={{ background: l.color }} />{l.short} {counts[i]}</span>)}
       </div>
       {sel && (
         <div className="card kj-detail">

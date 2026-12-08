@@ -1,5 +1,14 @@
 // 漢字ナビ：出題の組み立て（今日の分・苦手な字）と、書き取りテストの印刷用HTML。画面に依存しない処理。
-import { BOX_LEVELS, BOX_INTERVAL_DAYS, MASTERED_BOX, boxOf } from './today'
+import { BOX_LEVELS } from './today'
+
+// 漢字ナビの定着度。ことばナビ（4回連続で完璧）とは別に、3回連続正解で「完璧」とする
+export const MASTERED_BOX = 3
+export const KANJI_INTERVAL_DAYS = [0, 2, 4, 14] // 段階ごとの復習間隔（日）。完璧になったあとは14日あけて確認する
+export const KANJI_LEVELS = [BOX_LEVELS[0], BOX_LEVELS[1], BOX_LEVELS[2], BOX_LEVELS[4]] // 未正解・1回・2回連続・完璧
+export function boxOf(row) {
+  if (row.last_correct === false || row.last_correct === null) return 0
+  return Math.min(row.streak_count, MASTERED_BOX)
+}
 
 export const MODES = { read: '読み', write: '書き取り' }
 export const NEW_PER_DAY = 3 // 1日に新しく出す漢字の数の初期値（読み＋書きで1字につき2問）
@@ -43,7 +52,7 @@ export function buildTodayCards(items, pmap, now = new Date(), newCount = NEW_PE
       const row = pmap.get(progressKey(k.id, mode))
       if (!row) { due.push({ kanji: k, mode, box: 0, at: 0 }); return } // 片方だけ未回答
       const box = boxOf(row)
-      if (!row.last_answered_at || daysSince(row.last_answered_at, now) >= BOX_INTERVAL_DAYS[box]) {
+      if (!row.last_answered_at || daysSince(row.last_answered_at, now) >= KANJI_INTERVAL_DAYS[box]) {
         due.push({ kanji: k, mode, box, at: row.last_answered_at ? new Date(row.last_answered_at).getTime() : 0 })
       }
     })
@@ -75,8 +84,8 @@ export const weakKanjiList = (items, pmap) => {
   return buildWeakCards(items, pmap).map((c) => c.kanji).filter((k) => !seen.has(k.id) && seen.add(k.id))
 }
 
-export const levelColor = (level) => (level === null ? '#FFFFFF' : BOX_LEVELS[level].color)
-export const levelLabel = (level) => (level === null ? 'まだやっていない' : BOX_LEVELS[level].label)
+export const levelColor = (level) => (level === null ? '#FFFFFF' : KANJI_LEVELS[level].color)
+export const levelLabel = (level) => (level === null ? 'まだやっていない' : KANJI_LEVELS[level].label)
 
 // ---- 書き取りテストの印刷 ----
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

@@ -58,7 +58,7 @@ src/
 
 - 画面: `components/kids/kanji/KanjiScreen.jsx`（今日の漢字／マップ／にがて／印刷）、手書き欄は `HandwritingPad.jsx`（保存・判定なし）
 - 出題・印刷用HTML: `lib/kanji.js`、DBアクセス: `lib/kanjiApi.js`
-- テーブルと5年生193字のデータ: `supabase/kanji.sql`、6年生191字: `supabase/kanji_grade6.sql`（`kanji_items.grade`）。画面の上の「5年生／6年生」で切りかえる（`kanji_items` / `kanji_progress` / `kanji_logs`）。復習間隔は ことばナビと同じ（箱 0/2/4/7/14日、4連続で完璧）
+- テーブルと5年生193字のデータ: `supabase/kanji.sql`、6年生191字: `supabase/kanji_grade6.sql`（`kanji_items.grade`）。画面の上の「5年生／6年生」で切りかえる（`kanji_items` / `kanji_progress` / `kanji_logs`）。復習間隔は 0/2/4/14日、3回連続正解で完璧（ことばナビの「4回連続」とは別）
 - 1字につき「読み」「書き取り」の2種類を別々に記録する。マップの色は2つのうち低い方
 - 印刷した紙の各問題には `K083W`（漢字番号＋R読み/W書き）のコードが入る。採点した紙の写真から、このコードで正解・不正解を登録する（`kanji_logs.source = 'paper'`）
 - 管理画面（`/admin` の「漢字ナビ」）: 漢字の読み・例文の確認と修正／紙の採点の登録（コード＋○×）／進み具合／記録の取り消し・リセット／設定（1日の新しい漢字の数・復習の最大数。`supabase/kanji_admin.sql`）
