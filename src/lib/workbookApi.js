@@ -34,6 +34,9 @@ export const saveWorkbookAttempts = (round, results, attemptedAt) =>
 export const deleteWorkbookAttempts = (round, problemIds) =>
   run(supabase.from('workbook_attempts').delete().eq('round', round).in('problem_id', problemIds))
 
+// 卒業の条件：連続で何回正解したか
+export const GRADUATE_STREAK = 3
+
 // 問題ごとの成績をまとめる：attempts は round の昇順
 export function summarize(problems, attempts) {
   const byProblem = new Map()
@@ -44,11 +47,16 @@ export function summarize(problems, attempts) {
   return problems.map((p) => {
     const list = (byProblem.get(p.id) || []).slice().sort((a, b) => a.round - b.round)
     const last = list[list.length - 1] || null
+    // 末尾の連続正解の数（×が出るたびに0に戻る）
+    let streak = 0
+    list.forEach((a) => { streak = a.is_correct ? streak + 1 : 0 })
     return {
       problem: p,
       attempts: list,
       correct: list.filter((a) => a.is_correct).length,
       wrong: list.filter((a) => !a.is_correct).length,
+      streak,
+      graduated: streak >= GRADUATE_STREAK,
       last
     }
   })
@@ -64,3 +72,28 @@ export function parseProblemLine(line) {
   if (!m || !answer) return null
   return { before_text: m[1], target_text: m[2], after_text: m[3], answer }
 }
+
+// ---- 出題（プリント1枚＝1回の出題） ----
+export const fetchWorkbookSessions = () =>
+  fetchAllRows('workbook_sessions', (q) => q.select('*').order('id', { ascending: false }))
+
+export const fetchWorkbookSessionItems = () =>
+  fetchAllRows('workbook_session_items', (q) => q.select('*').order('session_id').order('position'))
+
+// 出題を作る：problemIds は印刷する順番どおり
+export async function createWorkbookSession({ workbookId, title, kind = 'review', conditions = {}, problemIds }) {
+  const s = await run(supabase.from('workbook_sessions').insert({ workbook_id: workbookId, title, kind, conditions }).select().single())
+  await run(supabase.from('workbook_session_items').insert(problemIds.map((id, i) => ({ session_id: s.id, problem_id: id, position: i + 1 }))))
+  return s
+}
+
+export const deleteWorkbookSession = (id) => run(supabase.from('workbook_sessions').delete().eq('id', id))
+
+// 出題の採点を保存する。results: [{ problem_id, round, is_correct }]（roundは問題ごとの次の回。同じ出題の再保存は上書き）
+export const saveSessionAttempts = (sessionId, results, attemptedAt) =>
+  run(
+    supabase.from('workbook_attempts').upsert(
+      results.map((r) => ({ problem_id: r.problem_id, round: r.round, is_correct: r.is_correct, attempted_at: attemptedAt, source: 'paper', session_id: sessionId })),
+      { onConflict: 'problem_id,round' }
+    )
+  )

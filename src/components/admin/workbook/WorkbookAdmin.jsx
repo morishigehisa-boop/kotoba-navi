@@ -5,11 +5,14 @@ import { useToast } from '../useToast'
 import {
   fetchWorkbooks, fetchWorkbookProblems, fetchWorkbookAttempts, summarize,
   updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook,
-  saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine
+  saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
+  fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
 } from '../../../lib/workbookApi'
+import { openPrintWindow, openBlankWindow } from '../../../lib/workbookPrint'
 
 const TABS = [
   ['list', '問題・成績一覧'],
+  ['print', '出題・印刷'],
   ['grade', '採点を登録'],
   ['stats', '集計'],
   ['add', '問題を追加']
@@ -31,8 +34,8 @@ export default function WorkbookAdmin() {
   const [notify, toastEl] = useToast()
 
   async function reload() {
-    const [workbooks, problems, attempts] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts()])
-    setData({ workbooks, problems, attempts })
+    const [workbooks, problems, attempts, sessions, sessionItems] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts(), fetchWorkbookSessions(), fetchWorkbookSessionItems()])
+    setData({ workbooks, problems, attempts, sessions, sessionItems })
     setWorkbookId((cur) => cur ?? workbooks[0]?.id ?? null)
   }
   function load() {
@@ -55,14 +58,14 @@ export default function WorkbookAdmin() {
 
   // 回が変わったとき・開いた直後は、いちばん新しい回を選ぶ
   useEffect(() => {
-    if (lessons.length && !lessons.includes(Number(lesson))) setLesson(String(lessons[lessons.length - 1]))
+    if (lessons.length && lesson !== 'all' && !lessons.includes(Number(lesson))) setLesson(String(lessons[lessons.length - 1]))
   }, [lessons]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loadError) return <ErrorView onRetry={load} />
   if (!data) return <LoadingView />
 
-  const shared = { workbooks: data.workbooks, workbookId, lesson: Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
-  const lessonRows = rows.filter((r) => r.problem.lesson_no === Number(lesson))
+  const shared = { workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
+  const lessonRows = lesson === 'all' ? rows : rows.filter((r) => r.problem.lesson_no === Number(lesson))
 
   return (
     <>
@@ -72,6 +75,7 @@ export default function WorkbookAdmin() {
           {data.workbooks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
         <select value={lesson} onChange={(e) => setLesson(e.target.value)}>
+          <option value="all">すべての回</option>
           {lessons.map((n) => <option key={n} value={n}>第{n}回</option>)}
         </select>
       </div>
@@ -81,6 +85,7 @@ export default function WorkbookAdmin() {
         ))}
       </div>
       {tab === 'list' && <ListPanel {...shared} lessonRows={lessonRows} />}
+      {tab === 'print' && <PrintPanel {...shared} sessions={data.sessions} sessionItems={data.sessionItems} allRows={rows} />}
       {tab === 'grade' && <GradePanel {...shared} lessonRows={lessonRows} />}
       {tab === 'stats' && <StatsPanel {...shared} />}
       {tab === 'add' && <AddPanel {...shared} setLesson={setLesson} setWorkbookId={setWorkbookId} />}
@@ -102,9 +107,12 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
   const [editing, setEditing] = useState(null)
   const rounds = Math.max(maxRound(lessonRows), 1)
 
-  const shown = lessonRows.filter(({ problem: p, last, wrong }) => {
+  const shown = lessonRows.filter(({ problem: p, last, wrong, graduated, attempts }) => {
     if (filter === 'lastWrong' && !(last && !last.is_correct)) return false
     if (filter === 'everWrong' && wrong === 0) return false
+    if (filter === 'multiWrong' && wrong < 2) return false
+    if (filter === 'notGraduated' && (graduated || attempts.length === 0)) return false
+    if (filter === 'graduated' && !graduated) return false
     if (filter === 'mastered' && !(last && last.is_correct)) return false
     if (!search) return true
     return [p.before_text, p.target_text, p.after_text, p.answer].some((v) => String(v).includes(search))
@@ -117,6 +125,9 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
           <option value="all">すべて</option>
           <option value="lastWrong">いま間違っている（最新が×）</option>
           <option value="everWrong">1回でも間違えた</option>
+          <option value="multiWrong">2回以上間違えた</option>
+          <option value="notGraduated">まだ卒業していない（連続○が3回未満）</option>
+          <option value="graduated">卒業ずみ（連続○が3回以上）</option>
           <option value="mastered">最新が○</option>
         </select>
         <input type="text" placeholder="問題文・答えで検索" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -129,15 +140,16 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
         <table>
           <thead>
             <tr>
-              <th>No.</th><th>問題</th><th>答え</th>
+              <th>回</th><th>No.</th><th>問題</th><th>答え</th>
               {Array.from({ length: rounds }, (_, i) => <th key={i}>{i + 1}回目</th>)}
-              <th>○</th><th>×</th><th></th>
+              <th>○</th><th>×</th><th>連続○</th><th></th>
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && <tr><td colSpan={6 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
-            {shown.map(({ problem: p, attempts, correct, wrong }) => (
+            {shown.length === 0 && <tr><td colSpan={8 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
+            {shown.map(({ problem: p, attempts, correct, wrong, streak, graduated }) => (
               <tr key={p.id}>
+                <td>{p.lesson_no}</td>
                 <td>{p.no}</td>
                 <td>{sentence(p, false)}</td>
                 <td style={{ fontSize: 18, fontWeight: 800 }}>{showAnswer ? p.answer : '？'}</td>
@@ -147,13 +159,14 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
                 })}
                 <td>{correct}</td>
                 <td style={{ color: wrong ? '#d33' : undefined, fontWeight: wrong ? 800 : undefined }}>{wrong}</td>
+                <td>{streak}{graduated ? ' 🎓' : ''}</td>
                 <td><button className="btn btn-secondary" onClick={() => setEditing(p)}>直す</button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="hint">○・×は「その問題の正解・不正解の合計回数」です。「いま間違っている」は、いちばん新しい回の結果が×の問題です。</p>
+      <p className="hint">○・×は「その問題の正解・不正解の合計回数」です。「いま間違っている」は、いちばん新しい回の結果が×の問題です。連続○が3回になると卒業（🎓）です。回を「すべての回」にすると、回をまたいで抽出できます。</p>
       {editing && (
         <EditModal
           problem={editing}
@@ -215,6 +228,7 @@ function EditModal({ problem, onClose, onSave, onDelete, notify }) {
 
 // 採点を登録：回を選んで、問題ごとに○×を付けて保存する。2回目以降は、前の回で×だった問題だけを出す
 function GradePanel({ lessonRows, lesson, safely, onChanged, notify }) {
+  if (lesson === 'all') return <div className="card"><p className="hint">採点の登録は、上で回を選んでから行ってください。</p></div>
   const next = maxRound(lessonRows) + 1
   const [round, setRound] = useState(next)
   const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE'))
@@ -398,6 +412,196 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
         <div className="filters">
           <input type="text" placeholder="例：漢字と言葉6年上" value={newBook} onChange={(e) => setNewBook(e.target.value)} />
           <button className="btn btn-secondary" onClick={createBook}>作る</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// 出題・印刷：条件で問題を抽出 → 出題を作って縦書きプリントを印刷 → その出題の採点を登録
+const CONDITIONS = [
+  ['lastWrong', 'いま間違っている（最新が×）'],
+  ['multiWrong', '2回以上間違えた'],
+  ['everWrong', '1回でも間違えた'],
+  ['notGraduated', 'まだ卒業していない（連続○が3回未満・解いたことがある）']
+]
+function matches(cond, r) {
+  if (cond === 'lastWrong') return !!(r.last && !r.last.is_correct)
+  if (cond === 'multiWrong') return r.wrong >= 2
+  if (cond === 'everWrong') return r.wrong >= 1
+  if (cond === 'notGraduated') return r.attempts.length > 0 && !r.graduated
+  return true
+}
+
+function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
+  const [cond, setCond] = useState('lastWrong')
+  const [lessonSel, setLessonSel] = useState('all')
+  const [limit, setLimit] = useState('')
+  const [grading, setGrading] = useState(null)
+  const candidates = allRows.filter((r) => (lessonSel === 'all' || r.problem.lesson_no === Number(lessonSel)) && matches(cond, r))
+  const picked = limit ? candidates.slice(0, Number(limit)) : candidates
+  const rowById = useMemo(() => new Map(allRows.map((r) => [r.problem.id, r])), [allRows])
+  const mine = sessions.filter((s) => s.workbook_id === workbookId)
+  const itemsOf = (sid) => sessionItems.filter((i) => i.session_id === sid).sort((a, b) => a.position - b.position)
+
+  const printSession = (sid, title) => {
+    const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
+    openPrintWindow(probs, { title })
+  }
+
+  const make = safely(async () => {
+    if (picked.length === 0) { notify('該当する問題がありません'); return }
+    const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
+    const lessonLabel = lessonSel === 'all' ? 'すべての回' : `第${lessonSel}回`
+    const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
+    const title = `${lessonLabel} ${condLabel} ${picked.length}問`
+    try {
+      await createWorkbookSession({
+        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel, limit: limit || null },
+        problemIds: picked.map((r) => r.problem.id)
+      })
+    } catch (e) {
+      if (win) win.close()
+      throw e
+    }
+    await onChanged(`出題を作りました（${picked.length}問）`)
+    openPrintWindow(picked.map((r) => r.problem), { title }, win)
+  })
+
+  const remove = safely(async (s) => {
+    if (!(await confirm(`出題「${s.title}」を削除します。採点ずみの結果は残ります。よろしいですか？`))) return
+    await deleteWorkbookSession(s.id)
+    await onChanged('出題を削除しました')
+  })
+
+  return (
+    <div>
+      <div className="card">
+        <h2>出題を作って印刷</h2>
+        <div className="filters">
+          <select value={lessonSel} onChange={(e) => setLessonSel(e.target.value)}>
+            <option value="all">すべての回</option>
+            {lessons.map((n) => <option key={n} value={n}>第{n}回</option>)}
+          </select>
+          <select value={cond} onChange={(e) => setCond(e.target.value)}>
+            {CONDITIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+          <input type="number" min="1" placeholder="最大の問題数（空＝全部）" value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 190 }} />
+          <span className="hint" style={{ margin: 0 }}>{candidates.length}問が該当{limit ? `（先頭の${picked.length}問を出題）` : ''}</span>
+        </div>
+        <div className="table-scroll" style={{ maxHeight: 280, overflowY: 'auto' }}>
+          <table>
+            <thead><tr><th>回</th><th>No.</th><th>問題</th><th>答え</th><th>○</th><th>×</th><th>連続○</th></tr></thead>
+            <tbody>
+              {picked.length === 0 && <tr><td colSpan="7" className="empty">該当する問題がありません</td></tr>}
+              {picked.map((r) => (
+                <tr key={r.problem.id}>
+                  <td>{r.problem.lesson_no}</td><td>{r.problem.no}</td><td>{sentence(r.problem, false)}</td>
+                  <td>{r.problem.answer}</td><td>{r.correct}</td><td>{r.wrong}</td><td>{r.streak}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問）</button>
+        </div>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。1枚16問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
+      </div>
+
+      <div className="card">
+        <h2>これまでの出題（{mine.length}）</h2>
+        <div className="table-scroll">
+          <table>
+            <thead><tr><th>日付</th><th>内容</th><th>問題数</th><th>採点ずみ</th><th></th></tr></thead>
+            <tbody>
+              {mine.length === 0 && <tr><td colSpan="5" className="empty">まだ出題がありません</td></tr>}
+              {mine.map((s) => {
+                const items = itemsOf(s.id)
+                const done = items.filter((i) => rowById.get(i.problem_id)?.attempts.some((a) => a.session_id === s.id)).length
+                return (
+                  <tr key={s.id}>
+                    <td>{new Date(s.created_at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</td>
+                    <td>{s.title}</td><td>{items.length}</td><td>{done}／{items.length}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button className="btn btn-secondary" onClick={() => safely(async () => printSession(s.id, s.title))()}>もう一度印刷</button>{' '}
+                      <button className="btn btn-primary" onClick={() => setGrading(s)}>採点を登録</button>{' '}
+                      <button className="btn btn-secondary" onClick={() => remove(s)}>削除</button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {grading && (
+        <SessionGradeModal
+          session={grading}
+          items={itemsOf(grading.id).map((i) => rowById.get(i.problem_id)).filter(Boolean)}
+          onClose={() => setGrading(null)}
+          onSave={safely(async (results, date) => {
+            await saveSessionAttempts(grading.id, results, new Date(`${date}T12:00:00`).toISOString())
+            setGrading(null)
+            await onChanged(`${results.length}問の採点を登録しました`)
+          })}
+          notify={notify}
+        />
+      )}
+    </div>
+  )
+}
+
+// 出題の採点：問題ごとに○×。回（round）は、その問題の次の回が自動でふられる（この出題で採点ずみなら上書き）
+function SessionGradeModal({ session, items, onClose, onSave, notify }) {
+  const [marks, setMarks] = useState({})
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE'))
+  const saved = (r) => r.attempts.find((a) => a.session_id === session.id)
+  const current = (r) => (r.problem.id in marks ? marks[r.problem.id] : saved(r) ? saved(r).is_correct : null)
+  const set = (id, v) => setMarks((m) => ({ ...m, [id]: v }))
+  const marked = items.filter((r) => current(r) !== null)
+
+  function submit() {
+    if (marked.length === 0) { notify('○か×を付けた問題がありません'); return }
+    const results = marked.map((r) => {
+      const prev = saved(r)
+      const round = prev ? prev.round : r.attempts.reduce((m, a) => Math.max(m, a.round), 0) + 1
+      return { problem_id: r.problem.id, round, is_correct: current(r) }
+    })
+    onSave(results, date)
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" style={{ maxWidth: 720, maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+        <h2>採点を登録：{session.title}</h2>
+        <div className="filters">
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <button className="btn btn-secondary" onClick={() => setMarks(Object.fromEntries(items.filter((r) => current(r) === null).map((r) => [r.problem.id, true])))}>未入力をすべて○に</button>
+          <span className="hint" style={{ margin: 0 }}>{items.length}問中 {marked.length}問に○×</span>
+        </div>
+        <table>
+          <thead><tr><th>№</th><th>問題</th><th>答え</th><th>採点</th></tr></thead>
+          <tbody>
+            {items.map((r, i) => {
+              const v = current(r)
+              return (
+                <tr key={r.problem.id}>
+                  <td>{i + 1}</td><td>{sentence(r.problem, false)}</td>
+                  <td style={{ fontSize: 18, fontWeight: 800 }}>{r.problem.answer}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className={`btn ${v === true ? 'btn-primary' : 'btn-secondary'}`} onClick={() => set(r.problem.id, v === true ? null : true)}>○</button>{' '}
+                    <button className={`btn ${v === false ? 'btn-primary' : 'btn-secondary'}`} onClick={() => set(r.problem.id, v === false ? null : false)}>×</button>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onClose}>キャンセル</button>
+          <button className="btn btn-primary" onClick={submit}>保存</button>
         </div>
       </div>
     </div>

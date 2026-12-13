@@ -69,7 +69,8 @@ src/
 - 印刷して手書きで解く問題集（例：漢字と言葉5年下）の、問題・答え・採点結果の管理。`/admin` の「紙の問題集」
 - テーブル: `workbooks` / `workbook_problems`（回・番号・問題文・答え）/ `workbook_attempts`（問題×回の○×。round 1=最初のテスト、2以降=間違い直し）。定義は `supabase/workbook.sql`、第16回の80問と1・2回目の結果は `supabase/workbook_seed_5shita_16.sql`
 - API: `lib/workbookApi.js`、画面: `components/admin/workbook/WorkbookAdmin.jsx`（問題・成績一覧／採点を登録／集計／問題を追加）
-- 「採点を登録」は、2回目以降は前の回で×だった問題だけを出す。○・×の回数は一覧に出る
+- 「採点を登録」は、2回目以降は前の回で×だった問題だけを出す。○・×の回数と連続○（3回で卒業🎓）は一覧に出る。一覧は「すべての回」で回をまたいで抽出できる
+- 「出題・印刷」: 条件（いま×／2回以上×／未卒業）で抽出 → 出題（`workbook_sessions` / `workbook_session_items`）を作って、縦書き1枚16問のプリントを印刷（`lib/workbookPrint.js`、最後に答え）。採点は出題ごとに登録し、回は問題ごとの次の回が自動でふられる（`workbook_attempts.session_id`）
 
 ## 「今日やる問題」
 

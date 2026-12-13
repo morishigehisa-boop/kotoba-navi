@@ -33,3 +33,24 @@ alter table workbook_attempts enable row level security;
 create policy "workbooks_allow_all" on workbooks for all using (true) with check (true);
 create policy "workbook_problems_allow_all" on workbook_problems for all using (true) with check (true);
 create policy "workbook_attempts_allow_all" on workbook_attempts for all using (true) with check (true);
+
+-- 出題（プリント1枚＝1回の出題）。採点結果は workbook_attempts.session_id で出題に結びつける
+create table if not exists workbook_sessions (
+  id integer generated always as identity primary key,
+  workbook_id integer not null references workbooks(id) on delete cascade,
+  title text not null default '',
+  kind text not null default 'review' check (kind in ('test','review')),
+  conditions jsonb not null default '{}'::jsonb,   -- 抽出したときの条件（記録用）
+  created_at timestamptz not null default now()
+);
+create table if not exists workbook_session_items (
+  session_id integer not null references workbook_sessions(id) on delete cascade,
+  problem_id integer not null references workbook_problems(id) on delete cascade,
+  position integer not null,
+  primary key (session_id, problem_id)
+);
+alter table workbook_attempts add column if not exists session_id integer references workbook_sessions(id) on delete set null;
+alter table workbook_sessions enable row level security;
+alter table workbook_session_items enable row level security;
+create policy "workbook_sessions_allow_all" on workbook_sessions for all using (true) with check (true);
+create policy "workbook_session_items_allow_all" on workbook_session_items for all using (true) with check (true);
