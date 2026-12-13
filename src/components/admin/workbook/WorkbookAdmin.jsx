@@ -439,11 +439,50 @@ function matches(cond, r) {
   return true
 }
 
+// 今週の復習セット：最新が×の問題と、卒業してから時間がたった問題を混ぜる（設定は端末に保存）
+const REVIEW_KEY = 'workbookReviewSet'
+const REVIEW_DEFAULT = { total: 20, wrong: 14, days: 14 }
+const loadReviewSettings = () => {
+  try { return { ...REVIEW_DEFAULT, ...JSON.parse(localStorage.getItem(REVIEW_KEY) || '{}') } } catch { return REVIEW_DEFAULT }
+}
+const shuffled = (list) => {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
+}
+// 戻り値：選んだ問題、内訳
+function buildReviewSet(rows, { total, wrong, days }) {
+  const now = Date.now()
+  const wrongRows = shuffled(rows.filter((r) => r.last && !r.last.is_correct))
+  // 卒業ずみで、最後に解いてから days 日以上たったもの（古い順に優先）
+  const oldGrad = rows
+    .filter((r) => r.graduated && r.last && (now - new Date(r.last.attempted_at).getTime()) / 86400000 >= days)
+    .sort((a, b) => new Date(a.last.attempted_at) - new Date(b.last.attempted_at))
+  const gradPool = shuffled(oldGrad.slice(0, Math.max(oldGrad.length, 0)))
+  const takeWrong = wrongRows.slice(0, Math.min(wrong, total))
+  const takeGrad = gradPool.slice(0, Math.max(total - takeWrong.length, 0))
+  let picked = [...takeWrong, ...takeGrad]
+  // 足りないときは、残りの×、次に「まだ卒業していない（最新が○）」で埋める
+  if (picked.length < total) {
+    const used = new Set(picked.map((r) => r.problem.id))
+    const rest = [...wrongRows.filter((r) => !used.has(r.problem.id)),
+      ...shuffled(rows.filter((r) => r.attempts.length > 0 && !r.graduated && !used.has(r.problem.id) && !(r.last && !r.last.is_correct)))]
+    picked = [...picked, ...rest.slice(0, total - picked.length)]
+  }
+  return {
+    list: shuffled(picked),
+    wrongCount: picked.filter((r) => r.last && !r.last.is_correct).length,
+    gradCount: picked.filter((r) => r.graduated).length
+  }
+}
+
 function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState('all')
   const [limit, setLimit] = useState('')
   const [shuffle, setShuffle] = useState(false)
+  const [rv, setRv] = useState(loadReviewSettings)
+  const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
   const candidates = allRows.filter((r) => (lessonSel === 'all' || r.problem.lesson_no === Number(lessonSel)) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
@@ -482,6 +521,27 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
     openPrintWindow(list.map((r) => r.problem), { title }, win)
   })
 
+  const makeReview = safely(async () => {
+    const total = Math.max(1, Number(rv.total) || 20)
+    const wrong = Math.min(total, Math.max(0, Number(rv.wrong) || 0))
+    const days = Math.max(0, Number(rv.days) || 0)
+    const { list, wrongCount, gradCount } = buildReviewSet(allRows, { total, wrong, days })
+    if (list.length === 0) { notify('復習に出せる問題がありません'); return }
+    const win = openBlankWindow()
+    const title = `今週の復習セット ${list.length}問（×${wrongCount}・卒業ずみ${gradCount}）`
+    try {
+      await createWorkbookSession({
+        workbookId, title, kind: 'review', conditions: { condition: 'weeklyReview', total, wrong, days, shuffle: true },
+        problemIds: list.map((r) => r.problem.id)
+      })
+    } catch (e) {
+      if (win) win.close()
+      throw e
+    }
+    await onChanged(`復習セットを作りました（${list.length}問）`)
+    openPrintWindow(list.map((r) => r.problem), { title }, win)
+  })
+
   const remove = safely(async (s) => {
     if (!(await confirm(`出題「${s.title}」を削除します。採点ずみの結果は残ります。よろしいですか？`))) return
     await deleteWorkbookSession(s.id)
@@ -490,6 +550,20 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
 
   return (
     <div>
+      <div className="card">
+        <h2>今週の復習セット（ボタン1つ）</h2>
+        <p className="hint" style={{ marginTop: 0 }}>いま間違っている問題（最新が×）と、卒業してから時間がたった問題を混ぜて、ランダムな順番で出題を作ります。数や日数は変えられます（この端末に保存されます）。</p>
+        <div className="filters">
+          <label className="hint" style={{ margin: 0 }}>全部で <input type="number" min="1" value={rv.total} onChange={(e) => setRvKey('total', e.target.value)} style={{ width: 70 }} /> 問</label>
+          <label className="hint" style={{ margin: 0 }}>うち×の問題を最大 <input type="number" min="0" value={rv.wrong} onChange={(e) => setRvKey('wrong', e.target.value)} style={{ width: 70 }} /> 問</label>
+          <label className="hint" style={{ margin: 0 }}>卒業後 <input type="number" min="0" value={rv.days} onChange={(e) => setRvKey('days', e.target.value)} style={{ width: 70 }} /> 日以上たった問題を残りに</label>
+        </div>
+        <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn btn-primary" onClick={makeReview}>今週の復習セットを作って印刷する</button>
+        </div>
+        <p className="hint">足りないときは、残りの×の問題、次に「まだ卒業していない」問題で埋めます。卒業してからの日数は、最後に解いた日から数えます。</p>
+      </div>
+
       <div className="card">
         <h2>出題を作って印刷</h2>
         <div className="filters">
