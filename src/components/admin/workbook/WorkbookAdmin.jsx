@@ -9,11 +9,14 @@ import {
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
 } from '../../../lib/workbookApi'
 import { openPrintWindow, openBlankWindow } from '../../../lib/workbookPrint'
+import KanjiMap from '../../common/KanjiMap'
+import { fetchMapKanji, fetchProblemKanjiLinks, buildKanjiStatus, linkProblemsToKanji } from '../../../lib/kanjiMap'
 
 const TABS = [
   ['list', '問題・成績一覧'],
   ['print', '出題・印刷'],
   ['grade', '採点を登録'],
+  ['map', '漢字マップ'],
   ['stats', '集計'],
   ['add', '問題を追加']
 ]
@@ -34,8 +37,8 @@ export default function WorkbookAdmin() {
   const [notify, toastEl] = useToast()
 
   async function reload() {
-    const [workbooks, problems, attempts, sessions, sessionItems] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts(), fetchWorkbookSessions(), fetchWorkbookSessionItems()])
-    setData({ workbooks, problems, attempts, sessions, sessionItems })
+    const [workbooks, problems, attempts, sessions, sessionItems, kanjiItems, links] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts(), fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchMapKanji(), fetchProblemKanjiLinks()])
+    setData({ workbooks, problems, attempts, sessions, sessionItems, kanjiItems, links })
     setWorkbookId((cur) => cur ?? workbooks[0]?.id ?? null)
   }
   function load() {
@@ -87,6 +90,7 @@ export default function WorkbookAdmin() {
       {tab === 'list' && <ListPanel {...shared} lessonRows={lessonRows} />}
       {tab === 'print' && <PrintPanel {...shared} sessions={data.sessions} sessionItems={data.sessionItems} allRows={rows} />}
       {tab === 'grade' && <GradePanel {...shared} lessonRows={lessonRows} />}
+      {tab === 'map' && <MapPanel kanjiItems={data.kanjiItems} links={data.links} problems={data.problems} attempts={data.attempts} />}
       {tab === 'stats' && <StatsPanel {...shared} />}
       {tab === 'add' && <AddPanel {...shared} setLesson={setLesson} setWorkbookId={setWorkbookId} />}
       {toastEl}
@@ -173,6 +177,7 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
           onClose={() => setEditing(null)}
           onSave={safely(async (patch) => {
             await updateWorkbookProblem(editing.id, patch)
+            if (patch.answer !== editing.answer) await linkProblemsToKanji([{ id: editing.id, answer: patch.answer }])
             setEditing(null)
             await onChanged(`${editing.no}番を直しました`)
           })}
@@ -380,7 +385,8 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
     if (!Number.isInteger(lessonNo) || lessonNo < 1) { notify('回の番号を入れてください'); return }
     // 回の中の番号は、すでにある最大番号の続きからふる
     const start = problems.filter((p) => p.lesson_no === lessonNo).reduce((m, p) => Math.max(m, p.no), 0)
-    await addWorkbookProblems(parsed.map((x, i) => ({ workbook_id: workbookId, lesson_no: lessonNo, no: start + i + 1, ...x.p })))
+    const added = await addWorkbookProblems(parsed.map((x, i) => ({ workbook_id: workbookId, lesson_no: lessonNo, no: start + i + 1, ...x.p })))
+    await linkProblemsToKanji(added) // 答えの漢字を、小4〜6の漢字へ自動で結びつける
     setText('')
     setLesson(String(lessonNo))
     await onChanged(`第${lessonNo}回に${parsed.length}問を登録しました`)
@@ -405,7 +411,7 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
           placeholder={'1行に1問。すでにある問題の続きの番号になります\n例：この帽子は昔から被っているので、【アイチャク】がある。｜愛着'} />
         <p className="hint">{parsed.length}行{bad.length > 0 && <b style={{ color: '#d33' }}>　形式が正しくない行：{bad.map((x) => `「${x.line.slice(0, 12)}…」`).join('')}</b>}</p>
         <button className="btn btn-primary" onClick={submit}>登録する</button>
-        <p className="hint">新しい回の番号を入れると、1番から作ります。すでにある回なら、その続きに追加します。</p>
+        <p className="hint">答えの漢字は、小4・5・6年の漢字へ自動で結びつきます（漢字マップの色が変わります）。新しい回の番号を入れると、1番から作ります。すでにある回なら、その続きに追加します。</p>
       </div>
       <div className="card">
         <h2>問題集を作る</h2>
@@ -604,6 +610,36 @@ function SessionGradeModal({ session, items, onClose, onSave, notify }) {
           <button className="btn btn-primary" onClick={submit}>保存</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// 漢字マップ：結びついた問題がすべて卒業（連続3回正解）した漢字がクリア。子どもアプリの「かんじ」と同じ表示
+function MapPanel({ kanjiItems, links, problems, attempts }) {
+  const status = useMemo(() => buildKanjiStatus(kanjiItems, links, attempts), [kanjiItems, links, attempts])
+  const summary = useMemo(() => new Map(summarize(problems, attempts).map((r) => [r.problem.id, r])), [problems, attempts])
+  const unlinked = problems.filter((p) => !links.some((l) => l.problem_id === p.id))
+  return (
+    <div className="card">
+      <KanjiMap
+        items={kanjiItems}
+        status={status}
+        renderDetail={(k, info) => (
+          <div style={{ fontWeight: 500 }}>
+            {info.problemIds.length === 0 && <div className="hint" style={{ margin: 0 }}>この漢字に結びついた問題はまだありません</div>}
+            {info.problemIds.map((id) => {
+              const r = summary.get(id)
+              if (!r) return null
+              return (
+                <div key={id}>
+                  {r.problem.lesson_no}回 {r.problem.no}番　<b>{r.problem.answer}</b>　{r.graduated ? '🎓 卒業' : `連続○${r.streak}／○${r.correct}・×${r.wrong}`}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      />
+      <p className="hint">漢字の色は、その漢字に結びついた問題の卒業の状況で決まります。あとから問題が増えて未卒業の問題が混ざると、クリアは外れます。{unlinked.length > 0 && `（小4〜6年の漢字を含まず、結びついていない問題：${unlinked.length}問）`}</p>
     </div>
   )
 }

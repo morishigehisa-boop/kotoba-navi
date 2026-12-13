@@ -1,0 +1,14 @@
+.km-grades { display: flex; gap: 6px; margin-bottom: 10px; }
+.km-grade { flex: 1; min-height: 40px; border: 2px solid #E8DCC0; border-radius: 12px; background: #fff; color: #6b6b6b; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.km-grade.on { border-color: #7F77DD; background: #EEEDFE; color: #5B52C4; }
+.km-count { font-size: 13px; font-weight: 700; color: #6b6b6b; margin-bottom: 8px; }
+.km-count b { font-size: 16px; color: #2f8f4e; }
+.km-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 5px; }
+.km-cell { aspect-ratio: 1; border: 1px solid #E5DCC8; border-radius: 8px; font-family: inherit; font-size: 20px; font-weight: 800; color: #333; cursor: pointer; padding: 0; }
+.km-cell.none { color: #999; }
+.km-cell.sel { outline: 3px solid #7F77DD; outline-offset: 1px; }
+.km-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; font-weight: 700; color: #6b6b6b; margin-top: 10px; }
+.km-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; border: 1px solid #ddd; }
+.km-detail { display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px 16px; background: #FAF9F5; border-radius: 14px; }
+.km-detail-ch { font-size: 56px; font-weight: 800; line-height: 1; color: #333; }
+.km-detail-body { font-size: 14px; font-weight: 700; line-height: 1.7; }

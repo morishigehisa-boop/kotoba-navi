@@ -28,7 +28,7 @@ const UPCOMING_DAYS = 3
 export const LINK_APPS = {
   kotoba: { label: 'ことばナビ', emoji: '📚', autoLabel: 'ことばナビの「今日やる問題」を終えたとき' },
   sansu: { label: 'さんすうナビ', emoji: '🔢', autoLabel: 'さんすうナビを最後までやったとき' },
-  kanji: { label: '漢字ナビ', emoji: '✏️', autoLabel: '漢字ナビの「今日の漢字」を終えたとき' }
+  kanji: { label: '漢字マップ', emoji: '🗺️', autoLabel: '自動では完了しません（手動で完了にします）' }
 }
 
 // ポイントの選択肢（登録画面）と初期値。DBの check 制約（10,50,100,150,200）と合わせる

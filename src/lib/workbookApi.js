@@ -17,8 +17,9 @@ export const updateWorkbookProblem = (id, patch) => run(supabase.from('workbook_
 export const deleteWorkbookProblem = (id) => run(supabase.from('workbook_problems').delete().eq('id', id))
 
 // rows: [{ workbook_id, lesson_no, no, before_text, target_text, after_text, answer }]
+// 戻り値：登録した問題の [{ id, answer }]（漢字への結びつけに使う）
 export const addWorkbookProblems = (rows) =>
-  run(supabase.from('workbook_problems').upsert(rows, { onConflict: 'workbook_id,lesson_no,no' }))
+  run(supabase.from('workbook_problems').upsert(rows, { onConflict: 'workbook_id,lesson_no,no' }).select('id, answer'))
 
 export const addWorkbook = (name, subject = '漢字') => run(supabase.from('workbooks').insert({ name, subject }).select().single())
 
