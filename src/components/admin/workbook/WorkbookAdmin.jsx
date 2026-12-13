@@ -278,7 +278,7 @@ function GradePanel({ lessonRows, lesson, safely, onChanged, notify }) {
           {Array.from({ length: Math.max(next, maxRound(lessonRows) + 1) }, (_, i) => <option key={i} value={i + 1}>{i + 1}回目{i + 1 === next ? '（次）' : ''}</option>)}
         </select>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <button className="btn btn-secondary" onClick={() => setMarks(Object.fromEntries(targets.filter((r) => current(r) === null).map((r) => [r.problem.id, true])))}>未入力をすべて○に</button>
+        <button className="btn btn-secondary" onClick={() => setMarks((m) => ({ ...m, ...Object.fromEntries(targets.filter((r) => current(r) === null).map((r) => [r.problem.id, true])) }))}>未入力をすべて○に</button>
         <span className="hint" style={{ margin: 0 }}>{targets.length}問中 {marked.length}問に○×</span>
       </div>
       <div className="table-scroll">
@@ -584,7 +584,7 @@ function SessionGradeModal({ session, items, onClose, onSave, notify }) {
         <h2>採点を登録：{session.title}</h2>
         <div className="filters">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <button className="btn btn-secondary" onClick={() => setMarks(Object.fromEntries(items.filter((r) => current(r) === null).map((r) => [r.problem.id, true])))}>未入力をすべて○に</button>
+          <button className="btn btn-secondary" onClick={() => setMarks((m) => ({ ...m, ...Object.fromEntries(items.filter((r) => current(r) === null).map((r) => [r.problem.id, true])) }))}>未入力をすべて○に</button>
           <span className="hint" style={{ margin: 0 }}>{items.length}問中 {marked.length}問に○×</span>
         </div>
         <table>
