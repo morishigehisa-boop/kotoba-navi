@@ -145,8 +145,8 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
           <thead>
             <tr>
               <th>回</th><th>No.</th><th>問題</th><th>答え</th>
-              {Array.from({ length: rounds }, (_, i) => <th key={i}>{i + 1}回目</th>)}
-              <th>○</th><th>×</th><th>連続○</th><th></th>
+              {Array.from({ length: rounds }, (_, i) => <th key={i} style={{ fontSize: 14 }}>{i + 1}回目</th>)}
+              <th style={{ fontSize: 14 }}>○</th><th style={{ fontSize: 14 }}>×</th><th style={{ fontSize: 14 }}>連続○</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -159,11 +159,11 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
                 <td style={{ fontSize: 18, fontWeight: 800 }}>{showAnswer ? p.answer : '？'}</td>
                 {Array.from({ length: rounds }, (_, i) => {
                   const a = attempts.find((x) => x.round === i + 1)
-                  return <td key={i} style={{ color: a && !a.is_correct ? '#d33' : undefined, fontWeight: 700 }}>{mark(a?.is_correct)}</td>
+                  return <td key={i} style={{ color: a && !a.is_correct ? '#d33' : undefined, fontWeight: 700, fontSize: 15 }}>{mark(a?.is_correct)}</td>
                 })}
-                <td>{correct}</td>
-                <td style={{ color: wrong ? '#d33' : undefined, fontWeight: wrong ? 800 : undefined }}>{wrong}</td>
-                <td>{streak}{graduated ? ' 🎓' : ''}</td>
+                <td style={{ fontSize: 15, fontWeight: 700 }}>{correct}</td>
+                <td style={{ color: wrong ? '#d33' : undefined, fontWeight: wrong ? 800 : 700, fontSize: 15 }}>{wrong}</td>
+                <td style={{ fontSize: 15, fontWeight: 700 }}>{streak}{graduated ? ' 🎓' : ''}</td>
                 <td><button className="btn btn-secondary" onClick={() => setEditing(p)}>直す</button></td>
               </tr>
             ))}
