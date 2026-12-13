@@ -443,6 +443,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState('all')
   const [limit, setLimit] = useState('')
+  const [shuffle, setShuffle] = useState(false)
   const [grading, setGrading] = useState(null)
   const candidates = allRows.filter((r) => (lessonSel === 'all' || r.problem.lesson_no === Number(lessonSel)) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
@@ -457,21 +458,28 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
 
   const make = safely(async () => {
     if (picked.length === 0) { notify('該当する問題がありません'); return }
+    // ランダムのときは、該当する問題全体からランダムに選んで並べる（最大問題数があれば、その数だけ抜き出す）
+    let list = picked
+    if (shuffle) {
+      const a = [...candidates]
+      for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+      list = limit ? a.slice(0, Number(limit)) : a
+    }
     const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
     const lessonLabel = lessonSel === 'all' ? 'すべての回' : `第${lessonSel}回`
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
-    const title = `${lessonLabel} ${condLabel} ${picked.length}問`
+    const title = `${lessonLabel} ${condLabel} ${list.length}問${shuffle ? '（ランダム）' : ''}`
     try {
       await createWorkbookSession({
-        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel, limit: limit || null },
-        problemIds: picked.map((r) => r.problem.id)
+        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel, limit: limit || null, shuffle },
+        problemIds: list.map((r) => r.problem.id)
       })
     } catch (e) {
       if (win) win.close()
       throw e
     }
-    await onChanged(`出題を作りました（${picked.length}問）`)
-    openPrintWindow(picked.map((r) => r.problem), { title }, win)
+    await onChanged(`出題を作りました（${list.length}問）`)
+    openPrintWindow(list.map((r) => r.problem), { title }, win)
   })
 
   const remove = safely(async (s) => {
@@ -493,7 +501,10 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
             {CONDITIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
           <input type="number" min="1" placeholder="最大の問題数（空＝全部）" value={limit} onChange={(e) => setLimit(e.target.value)} style={{ width: 190 }} />
-          <span className="hint" style={{ margin: 0 }}>{candidates.length}問が該当{limit ? `（先頭の${picked.length}問を出題）` : ''}</span>
+          <label className="hint" style={{ margin: 0 }}>
+            <input type="checkbox" checked={shuffle} onChange={(e) => setShuffle(e.target.checked)} /> ランダムな順番にする
+          </label>
+          <span className="hint" style={{ margin: 0 }}>{candidates.length}問が該当{limit ? (shuffle ? `（ランダムに${picked.length}問を出題）` : `（先頭の${picked.length}問を出題）`) : ''}</span>
         </div>
         <div className="table-scroll" style={{ maxHeight: 280, overflowY: 'auto' }}>
           <table>
@@ -510,9 +521,9 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           </table>
         </div>
         <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
-          <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問）</button>
+          <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問{shuffle ? '・ランダム' : ''}）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
       </div>
 
       <div className="card">
