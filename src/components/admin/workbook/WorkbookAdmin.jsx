@@ -506,7 +506,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
         <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
           <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。1枚16問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
       </div>
 
       <div className="card">

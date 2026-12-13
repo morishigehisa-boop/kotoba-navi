@@ -1,7 +1,7 @@
-// 紙の問題集の「間違い直し」プリント（縦書き・A4・1枚16問・答えは別紙）のHTMLを作る。
+// 紙の問題集の「間違い直し」プリント（縦書き・A4・1枚20問・答えは別紙）のHTMLを作る。
 // items: [{ id, before_text, target_text, after_text, answer }]
-const PER_PAGE = 16
-const PER_ROW = 8
+const PER_PAGE = 20
+const PER_ROW = 10
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -15,7 +15,7 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .sheet:last-child { page-break-after: auto; }
 .row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 2mm; }
 .row + .row { border-top: 0.4mm solid #000; }
-.cell { width: 24.25mm; display: flex; flex-direction: column; align-items: center; }
+.cell { width: 19.4mm; display: flex; flex-direction: column; align-items: center; }
 .cb { width: 4.2mm; height: 4.2mm; border: 0.3mm solid #000; }
 .no { font: 10.5pt sans-serif; margin: 0.6mm 0 1.5mm; }
 .text { writing-mode: vertical-rl; height: 86mm; flex: none; font-size: 12.5pt; line-height: 1.6; }
