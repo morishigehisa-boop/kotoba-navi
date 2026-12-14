@@ -36,14 +36,21 @@ export function setCustomFurigana(entries) {
 
 // テキスト中の辞書登録語だけを <ruby> でラップしたHTML文字列を返す。
 // 呼び出し側は dangerouslySetInnerHTML で描画する（例文中の <span class="kanji-hint"> なども素通りする）。
-export function addFurigana(text) {
-  if (!text) return text
+// DB由来の文字列をHTMLとして描画するため、<span class="kanji-hint"> と </span> 以外のタグは無害化する（XSS対策）
+const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+function sanitize(text) {
+  return String(text).split(/(<span class="kanji-hint">|<\/span>)/).map((part, i) => (i % 2 ? part : esc(part))).join('')
+}
+
+export function addFurigana(rawText) {
+  if (!rawText) return rawText
+  const text = sanitize(rawText)
   let result = ''
   let i = 0
   outer: while (i < text.length) {
     for (const k of mergedKeys) {
       if (text.startsWith(k, i)) {
-        result += `<ruby>${k}<rt>${mergedFurigana[k]}</rt></ruby>`
+        result += `<ruby>${k}<rt>${esc(mergedFurigana[k])}</rt></ruby>`
         i += k.length
         continue outer
       }
