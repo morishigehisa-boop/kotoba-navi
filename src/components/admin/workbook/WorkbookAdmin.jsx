@@ -495,6 +495,12 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
     openPrintWindow(probs, { title })
   }
 
+  // これまでの出題から練習用プリントを印刷（出題に入っている問題を、その順番で）
+  const practiceSession = (sid, title) => {
+    const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
+    openPracticeWindow(probs, { title: `練習用プリント ${title}` })
+  }
+
   const make = safely(async () => {
     if (picked.length === 0) { notify('該当する問題がありません'); return }
     // ランダムのときは、該当する問題全体からランダムに選んで並べる（最大問題数があれば、その数だけ抜き出す）
@@ -630,6 +636,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
                     <td>{s.title}</td><td>{items.length}</td><td>{done}／{items.length}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <button className="btn btn-secondary" onClick={() => safely(async () => printSession(s.id, s.title))()}>もう一度印刷</button>{' '}
+                      <button className="btn btn-secondary" onClick={() => safely(async () => practiceSession(s.id, s.title))()}>練習用プリント印刷</button>{' '}
                       <button className="btn btn-primary" onClick={() => setGrading(s)}>採点を登録</button>{' '}
                       <button className="btn btn-secondary" onClick={() => remove(s)}>削除</button>
                     </td>
