@@ -77,3 +77,58 @@ export function openPrintWindow(items, options, win) {
   w.document.write(buildPrintHtml(items, options))
   w.document.close()
 }
+
+// ---- 練習用プリント ----
+// 問題文の【】に答えを入れた正しい文章（答えは強調）と、答えを6回書く箱を並べる。A4縦・1枚9問・よこ書き。
+// items: [{ id, before_text, after_text, answer }]
+const PRACTICE_PER_PAGE = 9
+const PRACTICE_TIMES = 6
+
+const PRACTICE_CSS = `
+@page { size: A4 portrait; margin: 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
+.noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
+.noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
+.sheet { width: 194mm; height: 280mm; page-break-after: always; display: flex; flex-direction: column; }
+.sheet:last-child { page-break-after: auto; }
+.item { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1mm 0; }
+.item + .item { border-top: 0.3mm solid #999; }
+.line { display: flex; align-items: baseline; gap: 3mm; margin-bottom: 2.4mm; }
+.no { font: 11pt sans-serif; min-width: 8mm; }
+.sent { font-size: 14pt; line-height: 1.5; flex: 1; }
+.sent .a { font-weight: 700; font-size: 17pt; text-decoration: underline; text-decoration-thickness: 0.5mm; text-underline-offset: 1.2mm; background: #e6e6e6; padding: 0 0.8mm; }
+.code { font: 6pt sans-serif; color: #888; }
+.boxes { display: flex; gap: 3mm; padding-left: 11mm; }
+.grp { display: flex; }
+.c { border: 0.4mm solid #000; margin-left: -0.4mm; }
+.grp .c:first-child { margin-left: 0; }
+@media print { .noprint { display: none; } }
+`
+
+export function buildPracticeHtml(items, { title = '練習用プリント' } = {}) {
+  const sheets = []
+  for (let i = 0; i < items.length; i += PRACTICE_PER_PAGE) {
+    const rows = items.slice(i, i + PRACTICE_PER_PAGE).map((p, k) => {
+      const len = Math.max(1, Array.from(String(p.answer ?? '')).length)
+      // 6回分の箱が1行に収まるよう、文字数が多いときは1マスを小さくする（最大11mm）
+      const size = Math.min(11, Math.floor((182 - (PRACTICE_TIMES - 1) * 3) / (PRACTICE_TIMES * len) * 10) / 10)
+      const grp = `<div class="grp">${`<div class="c" style="width:${size}mm;height:${size}mm"></div>`.repeat(len)}</div>`
+      return `<div class="item"><div class="line"><span class="no">${i + k + 1}</span>` +
+        `<span class="sent">${esc(p.before_text)}<span class="a">${esc(p.answer)}</span>${esc(p.after_text)}</span>` +
+        `<span class="code">P${p.id}</span></div><div class="boxes">${grp.repeat(PRACTICE_TIMES)}</div></div>`
+    })
+    sheets.push(`<div class="sheet">${rows.join('')}</div>`)
+  }
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}</style></head><body>` +
+    `<div class="noprint"><button onclick="window.print()">印刷する</button>太字の答えを見ながら、下の箱に6回ずつ書いて練習します。印刷の設定は「A4・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    sheets.join('') + '</body></html>'
+}
+
+export function openPracticeWindow(items, options) {
+  const w = window.open('', '_blank')
+  if (!w) throw new Error('印刷用のウィンドウが開けませんでした（ポップアップを許可してください）')
+  w.document.open()
+  w.document.write(buildPracticeHtml(items, options))
+  w.document.close()
+}
