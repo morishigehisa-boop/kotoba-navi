@@ -79,31 +79,31 @@ export function openPrintWindow(items, options, win) {
 }
 
 // ---- 練習用プリント ----
-// 問題文の【】に答えを入れた正しい文章（答えは強調）と、答えを6回書く箱を並べる。A4縦・縦書き・1枚8問（4列×2段、右から左）。箱は10mm角で一定（答えは最大でも6文字ぶんまでは縦に収まり、それ以上は折り返す）。
+// 問題文の【】に答えを入れた正しい文章（答えは強調）と、答えを6回書く箱を並べる。B5縦（182×257mm）・縦書き・1枚6問（3列×2段、右から左）。箱は12mm角で一定（答えが5文字までは縦に収まり、それ以上は折り返す）。
 // items: [{ id, before_text, after_text, answer }]
-const PRACTICE_PER_ROW = 4
+const PRACTICE_PER_ROW = 3
 const PRACTICE_PER_PAGE = PRACTICE_PER_ROW * 2
 const PRACTICE_TIMES = 6
 
 const PRACTICE_CSS = `
-@page { size: A4 portrait; margin: 8mm; }
+@page { size: 182mm 257mm; margin: 6mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
-.sheet { width: 194mm; height: 280mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
+.sheet { width: 170mm; height: 245mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
 .sheet:last-child { page-break-after: auto; }
-.row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 2mm; }
+.row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 1mm; }
 .row + .row { border-top: 0.4mm solid #000; }
-.item { width: 48.5mm; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 2.5mm; padding: 0 1.5mm; }
+.item { width: 56.6mm; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 2.5mm; padding: 0 1.5mm; }
 .side { display: flex; flex-direction: column; align-items: center; flex: none; }
 .no { font: 10.5pt sans-serif; margin-bottom: 1.5mm; }
-.text { writing-mode: vertical-rl; flex: none; height: 112mm; font-size: 13pt; line-height: 1.6; }
+.text { writing-mode: vertical-rl; flex: none; height: 108mm; font-size: 13pt; line-height: 1.6; }
 .text .a { font-weight: 700; font-size: 15pt; background: #e6e6e6; padding: 0.8mm 0; text-decoration: underline; text-decoration-thickness: 0.5mm; text-underline-offset: 1.2mm; }
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
-.boxes { display: flex; flex-direction: column; gap: 3mm; }
+.boxes { display: flex; flex-direction: column; gap: 2mm; }
 .brow { display: flex; flex-direction: row-reverse; gap: 2.5mm; }
-.grp { display: flex; flex-direction: column; flex-wrap: wrap; max-height: 62mm; align-content: flex-start; }
+.grp { display: flex; flex-direction: column; flex-wrap: wrap; max-height: 74mm; align-content: flex-start; }
 .c { border: 0.4mm solid #000; margin-top: -0.4mm; }
 .grp .c:first-child { margin-top: 0; }
 @media print { .noprint { display: none; } }
@@ -117,7 +117,7 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
       const cells = items.slice(i + r * PRACTICE_PER_ROW, i + (r + 1) * PRACTICE_PER_ROW).map((p, k) => {
         const n = i + r * PRACTICE_PER_ROW + k + 1
         const len = Math.max(1, Array.from(String(p.answer ?? '')).length)
-        const size = 10 // 1マスの大きさ（mm）。答えの文字数によらず一定
+        const size = 12 // 1マスの大きさ（mm）。答えの文字数によらず一定
         const grp = `<div class="grp">${`<div class="c" style="width:${size}mm;height:${size}mm"></div>`.repeat(len)}</div>`
         const half = PRACTICE_TIMES / 2
         const brow = `<div class="brow">${grp.repeat(half)}</div>`
@@ -130,7 +130,7 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
     sheets.push(`<div class="sheet">${rows.join('')}</div>`)
   }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}</style></head><body>` +
-    `<div class="noprint"><button onclick="window.print()">印刷する</button>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「A4・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    `<div class="noprint"><button onclick="window.print()">印刷する</button>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + '</body></html>'
 }
 
