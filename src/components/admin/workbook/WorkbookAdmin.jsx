@@ -8,7 +8,7 @@ import {
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
 } from '../../../lib/workbookApi'
-import { openPrintWindow, openBlankWindow } from '../../../lib/workbookPrint'
+import { openPrintWindow, openBlankWindow, openPracticeWindow } from '../../../lib/workbookPrint'
 import KanjiMap from '../../common/KanjiMap'
 import { fetchMapKanji, fetchProblemKanjiLinks, buildKanjiStatus, linkProblemsToKanji } from '../../../lib/kanjiMap'
 
@@ -521,6 +521,19 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
     openPrintWindow(list.map((r) => r.problem), { title }, win)
   })
 
+  // 練習用プリント：出題とは別に、同じ対象の問題を「答え入りの文＋6回書く箱」で印刷する（出題の記録・採点はなし）
+  const practice = safely(async () => {
+    if (picked.length === 0) { notify('該当する問題がありません'); return }
+    let list = picked
+    if (shuffle) {
+      const a = shuffled(candidates)
+      list = limit ? a.slice(0, Number(limit)) : a
+    }
+    const lessonLabel = lessonSel === 'all' ? 'すべての回' : `第${lessonSel}回`
+    const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
+    openPracticeWindow(list.map((r) => r.problem), { title: `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問` })
+  })
+
   const makeReview = safely(async () => {
     const total = Math.max(1, Number(rv.total) || 20)
     const wrong = Math.min(total, Math.max(0, Number(rv.wrong) || 0))
@@ -595,9 +608,10 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           </table>
         </div>
         <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
-          <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問{shuffle ? '・ランダム' : ''}）</button>
+          <button className="btn btn-primary" onClick={make}>出題を作って印刷する（{picked.length}問{shuffle ? '・ランダム' : ''}）</button>{' '}
+          <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.length}問）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で印刷します（出題の記録や採点は作りません）。</p>
       </div>
 
       <div className="card">
