@@ -79,7 +79,7 @@ export function openPrintWindow(items, options, win) {
 }
 
 // ---- 練習用プリント ----
-// 問題文の【】に答えを入れた正しい文章（答えは強調）と、答えを6回書く箱を並べる。A4縦・縦書き・1枚8問（4列×2段、右から左）。
+// 問題文の【】に答えを入れた正しい文章（答えは強調）と、答えを6回書く箱を並べる。A4縦・縦書き・1枚8問（4列×2段、右から左）。箱は10mm角で一定（答えは最大でも6文字ぶんまでは縦に収まり、それ以上は折り返す）。
 // items: [{ id, before_text, after_text, answer }]
 const PRACTICE_PER_ROW = 4
 const PRACTICE_PER_PAGE = PRACTICE_PER_ROW * 2
@@ -103,7 +103,7 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
 .boxes { display: flex; flex-direction: column; gap: 3mm; }
 .brow { display: flex; flex-direction: row-reverse; gap: 2.5mm; }
-.grp { display: flex; flex-direction: column; }
+.grp { display: flex; flex-direction: column; flex-wrap: wrap; max-height: 62mm; align-content: flex-start; }
 .c { border: 0.4mm solid #000; margin-top: -0.4mm; }
 .grp .c:first-child { margin-top: 0; }
 @media print { .noprint { display: none; } }
@@ -117,7 +117,7 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
       const cells = items.slice(i + r * PRACTICE_PER_ROW, i + (r + 1) * PRACTICE_PER_ROW).map((p, k) => {
         const n = i + r * PRACTICE_PER_ROW + k + 1
         const len = Math.max(1, Array.from(String(p.answer ?? '')).length)
-        const size = len <= 3 ? 10 : 8 // 1マスの大きさ（mm）
+        const size = 10 // 1マスの大きさ（mm）。答えの文字数によらず一定
         const grp = `<div class="grp">${`<div class="c" style="width:${size}mm;height:${size}mm"></div>`.repeat(len)}</div>`
         const half = PRACTICE_TIMES / 2
         const brow = `<div class="brow">${grp.repeat(half)}</div>`
