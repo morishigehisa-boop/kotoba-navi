@@ -102,6 +102,8 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .text .a { font-weight: 700; font-size: 15pt; background: #e6e6e6; padding: 0.8mm 0; text-decoration: underline; text-decoration-thickness: 0.5mm; text-underline-offset: 1.2mm; }
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
 .boxes { display: flex; flex-direction: column; gap: 2mm; }
+.boxes.two { flex-direction: row-reverse; gap: 2.5mm; }
+.stack { display: flex; flex-direction: column; gap: 2mm; }
 .brow { display: flex; flex-direction: row-reverse; gap: 2.5mm; }
 .grp { display: flex; flex-direction: column; flex-wrap: wrap; max-height: 74mm; align-content: flex-start; }
 .c { border: 0.4mm solid #000; margin-top: -0.4mm; }
@@ -119,11 +121,13 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
         const len = Math.max(1, Array.from(String(p.answer ?? '')).length)
         const size = 12 // 1マスの大きさ（mm）。答えの文字数によらず一定
         const grp = `<div class="grp">${`<div class="c" style="width:${size}mm;height:${size}mm"></div>`.repeat(len)}</div>`
-        const half = PRACTICE_TIMES / 2
-        const brow = `<div class="brow">${grp.repeat(half)}</div>`
+        // 2文字の答えは「縦に3回×横に2列」、それ以外は「横に3列×縦に2段」で6回分
+        const boxes = len === 2
+          ? `<div class="boxes two">${`<div class="stack">${grp.repeat(3)}</div>`.repeat(2)}</div>`
+          : `<div class="boxes">${`<div class="brow">${grp.repeat(3)}</div>`.repeat(2)}</div>`
         return `<div class="item"><div class="side"><div class="no">${n}</div>` +
           `<div class="text">${esc(p.before_text)}<span class="a">${esc(p.answer)}</span>${esc(p.after_text)}</div>` +
-          `<div class="code">P${p.id}</div></div><div class="boxes">${brow}${brow}</div></div>`
+          `<div class="code">P${p.id}</div></div>${boxes}</div>`
       })
       rows.push(`<div class="row">${cells.join('')}</div>`)
     }
