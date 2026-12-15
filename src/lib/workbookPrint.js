@@ -11,6 +11,8 @@ const CSS = `
 body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
+.noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
+.noprint .count small { font-size: 14px; color: #333; font-weight: 400; }
 .sheet { width: 194mm; height: 280mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
 .sheet:last-child { page-break-after: auto; }
 .row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 2mm; }
@@ -63,7 +65,7 @@ export function buildPrintHtml(items, { title = '間違い直し' } = {}) {
   }
   const answers = `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>` +
-    `<div class="noprint"><button onclick="window.print()">印刷する</button>1〜${Math.ceil(items.length / PER_PAGE)}枚目が問題、最後の1枚が答え（保護者用）です。印刷の設定は「A4・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${Math.ceil(items.length / PER_PAGE) + 1}枚 <small>（問題 ${Math.ceil(items.length / PER_PAGE)}枚 ＋ 答え（保護者用）1枚・${items.length}問）</small></div><button onclick="window.print()">印刷する</button>1〜${Math.ceil(items.length / PER_PAGE)}枚目が問題、最後の1枚が答え（保護者用）です。印刷の設定は「A4・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + answers + '</body></html>'
 }
 
@@ -92,6 +94,8 @@ const PRACTICE_CSS = `
 body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
+.noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
+.noprint .count small { font-size: 14px; color: #333; font-weight: 400; }
 .sheet { width: 170mm; height: 245mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
 .sheet:last-child { page-break-after: auto; }
 .row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 1mm; }
@@ -146,7 +150,7 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
     sheets.push(`<div class="sheet">${two.join('')}</div>`)
   }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}</style></head><body>` +
-    `<div class="noprint"><button onclick="window.print()">印刷する</button>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${sheets.length}枚 <small>（${items.length}問・B5・答えの別紙はありません）</small></div><button onclick="window.print()">印刷する</button>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + '</body></html>'
 }
 
