@@ -4,7 +4,13 @@ import { fetchAllRows, run } from './db'
 // 紙の問題集（例：漢字と言葉5年下練習問題）の問題・答え・採点結果。テーブルは supabase/workbook.sql を参照。
 // 採点結果は workbook_attempts に「問題 × 回（round）」で1行。round 1 = 最初のテスト、2以降 = 間違い直し。
 
-export const fetchWorkbooks = () => run(supabase.from('workbooks').select('*').order('id', { ascending: true }))
+// プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
+const WORKBOOK_ORDER = ['漢字と言葉5年下テキスト', '漢字と言葉5年下練習問題', '漢字テストシリーズ5年下']
+const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
+export const fetchWorkbooks = async () => {
+  const rows = await run(supabase.from('workbooks').select('*').order('id', { ascending: true }))
+  return [...rows].sort((a, b) => workbookRank(a) - workbookRank(b) || a.id - b.id)
+}
 
 export const fetchWorkbookProblems = () =>
   fetchAllRows('workbook_problems', (q) => q.select('*').order('workbook_id').order('lesson_no').order('no'))
