@@ -1,7 +1,7 @@
--- 「漢字と言葉5年下練習問題」第16回（80問）と、1回目・2回目の採点結果
-insert into workbooks (name, subject) select '漢字と言葉5年下練習問題','漢字' where not exists (select 1 from workbooks where name='漢字と言葉5年下練習問題');
+-- 「漢字と言葉5年下」第16回（80問）と、1回目・2回目の採点結果
+insert into workbooks (name, subject) select '漢字と言葉5年下','漢字' where not exists (select 1 from workbooks where name='漢字と言葉5年下');
 insert into workbook_problems (workbook_id, lesson_no, no, before_text, target_text, after_text, answer)
-select (select id from workbooks where name='漢字と言葉5年下練習問題'), 16, v.no, v.b, v.t, v.a, v.ans
+select (select id from workbooks where name='漢字と言葉5年下'), 16, v.no, v.b, v.t, v.a, v.ans
 from (values
 (1,'この帽子は昔から被っているので、','アイチャク','がある。','愛着'),
 (2,'オリンピック選手のために','カイリョウ','を重ねたスポーツウェア。','改良'),
@@ -215,5 +215,5 @@ from (values
 (77,2,true),
 (79,2,true)
 ) as v(no,r,ok)
-join workbook_problems p on p.no=v.no and p.lesson_no=16 and p.workbook_id=(select id from workbooks where name='漢字と言葉5年下練習問題')
+join workbook_problems p on p.no=v.no and p.lesson_no=16 and p.workbook_id=(select id from workbooks where name='漢字と言葉5年下')
 on conflict (problem_id, round) do nothing;

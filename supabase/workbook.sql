@@ -1,4 +1,4 @@
--- 紙の問題集（例：漢字と言葉5年下練習問題）の問題・答え・採点結果の管理
+-- 紙の問題集（例：漢字と言葉5年下）の問題・答え・採点結果の管理
 create table if not exists workbooks (
   id integer generated always as identity primary key,
   name text not null unique,
@@ -56,4 +56,4 @@ create policy "workbook_sessions_allow_all" on workbook_sessions for all using (
 create policy "workbook_session_items_allow_all" on workbook_session_items for all using (true) with check (true);
 
 -- 2026-12-16: 問題集名を変更（本番DBは反映ずみ）
--- update workbooks set name='漢字と言葉5年下練習問題' where name='漢字と言葉5年下';
+-- update workbooks set name='漢字と言葉5年下' where name='漢字と言葉5年下';

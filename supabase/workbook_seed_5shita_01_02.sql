@@ -1,6 +1,6 @@
--- 「漢字と言葉5年下練習問題」第1回・第2回（各40問）。答えは問題文から作成（解答つきの紙ではないため要確認）
+-- 「漢字と言葉5年下」第1回・第2回（各40問）。答えは問題文から作成（解答つきの紙ではないため要確認）
 insert into workbook_problems (workbook_id, lesson_no, no, before_text, target_text, after_text, answer)
-select (select id from workbooks where name='漢字と言葉5年下練習問題'), v.l, v.no, v.b, v.t, v.a, v.ans
+select (select id from workbooks where name='漢字と言葉5年下'), v.l, v.no, v.b, v.t, v.a, v.ans
 from (values
 (1,1,'立派に','セイジュク','した若者。','成熟'),
 (1,2,'大会会場に大勢の','カンシュウ','がつめかける。','観衆'),

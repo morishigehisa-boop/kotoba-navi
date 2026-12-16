@@ -1,6 +1,6 @@
--- 「漢字と言葉5年下練習問題」第18回・第19回（各80問）。答えは問題文から作成（要確認）
+-- 「漢字と言葉5年下」第18回・第19回（各80問）。答えは問題文から作成（要確認）
 insert into workbook_problems (workbook_id, lesson_no, no, before_text, target_text, after_text, answer)
-select (select id from workbooks where name='漢字と言葉5年下練習問題'), v.l, v.no, v.b, v.t, v.a, v.ans
+select (select id from workbooks where name='漢字と言葉5年下'), v.l, v.no, v.b, v.t, v.a, v.ans
 from (values
 (18,1,'試合はA校が','ユウセイ','のまま後半に突入した。','優勢'),
 (18,2,'厳しいトレーニングをして、筋肉を','ゾウキョウ','する。','増強'),

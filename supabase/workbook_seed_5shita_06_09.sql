@@ -1,6 +1,6 @@
--- 「漢字と言葉5年下練習問題」第6〜9回（各40問）。答えは問題文から作成（要確認）
+-- 「漢字と言葉5年下」第6〜9回（各40問）。答えは問題文から作成（要確認）
 insert into workbook_problems (workbook_id, lesson_no, no, before_text, target_text, after_text, answer)
-select (select id from workbooks where name='漢字と言葉5年下練習問題'), v.l, v.no, v.b, v.t, v.a, v.ans
+select (select id from workbooks where name='漢字と言葉5年下'), v.l, v.no, v.b, v.t, v.a, v.ans
 from (values
 (6,1,'息子の','タンニン','の先生と面談する。','担任'),
 (6,2,'冷凍庫で','ホゾン','していた野菜を料理に使う。','保存'),
