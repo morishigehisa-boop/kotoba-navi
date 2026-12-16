@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import { fetchAllRows, run } from './db'
 
-// 紙の問題集（例：漢字と言葉5年下）の問題・答え・採点結果。テーブルは supabase/workbook.sql を参照。
+// 紙の問題集（例：漢字と言葉5年下練習問題）の問題・答え・採点結果。テーブルは supabase/workbook.sql を参照。
 // 採点結果は workbook_attempts に「問題 × 回（round）」で1行。round 1 = 最初のテスト、2以降 = 間違い直し。
 
 export const fetchWorkbooks = () => run(supabase.from('workbooks').select('*').order('id', { ascending: true }))

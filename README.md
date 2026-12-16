@@ -62,7 +62,7 @@ src/
 
 ## 紙の問題集（管理画面「📘 紙の問題集」）
 
-- 印刷して手書きで解く問題集（例：漢字と言葉5年下）の、問題・答え・採点結果の管理。`/admin` の「紙の問題集」
+- 印刷して手書きで解く問題集（例：漢字と言葉5年下練習問題）の、問題・答え・採点結果の管理。`/admin` の「紙の問題集」
 - テーブル: `workbooks` / `workbook_problems`（回・番号・問題文・答え）/ `workbook_attempts`（問題×回の○×。round 1=最初のテスト、2以降=間違い直し）。定義は `supabase/workbook.sql`、第16回の80問と1・2回目の結果は `supabase/workbook_seed_5shita_16.sql`
 - API: `lib/workbookApi.js`、画面: `components/admin/workbook/WorkbookAdmin.jsx`（問題・成績一覧／採点を登録／集計／問題を追加）
 - 「採点を登録」は、2回目以降は前の回で×だった問題だけを出す。○・×の回数と連続○（3回で卒業🎓）は一覧に出る。一覧は「すべての回」で回をまたいで抽出できる

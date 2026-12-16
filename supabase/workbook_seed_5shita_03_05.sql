@@ -1,6 +1,6 @@
--- 「漢字と言葉5年下」第3回・第4回（各40問）・第5回（80問）。答えは問題文から作成（解答つきの紙ではないため要確認）
+-- 「漢字と言葉5年下練習問題」第3回・第4回（各40問）・第5回（80問）。答えは問題文から作成（解答つきの紙ではないため要確認）
 insert into workbook_problems (workbook_id, lesson_no, no, before_text, target_text, after_text, answer)
-select (select id from workbooks where name='漢字と言葉5年下'), v.l, v.no, v.b, v.t, v.a, v.ans
+select (select id from workbooks where name='漢字と言葉5年下練習問題'), v.l, v.no, v.b, v.t, v.a, v.ans
 from (values
 (3,1,'大々的に','センデン','された映画を見に行ったが、それほど面白くなかった。','宣伝'),
 (3,2,'','センスイ','を囲むように渡り廊下を配した邸宅。','泉水'),
