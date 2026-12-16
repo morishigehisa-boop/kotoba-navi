@@ -74,7 +74,7 @@ export default function WorkbookAdmin() {
     <>
       <p className="lead">紙の問題集の問題・答え・採点結果（何回目で正解したか、何回間違えたか）を管理します</p>
       <div className="filters">
-        <select value={workbookId ?? ''} onChange={(e) => { setWorkbookId(Number(e.target.value)); setLesson('') }}>
+        <select style={{ minWidth: "16em", maxWidth: "100%" }} value={workbookId ?? ''} onChange={(e) => { setWorkbookId(Number(e.target.value)); setLesson('') }}>
           {data.workbooks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
         </select>
         <select value={lesson} onChange={(e) => setLesson(e.target.value)}>
