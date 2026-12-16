@@ -127,7 +127,7 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
       <div className="filters">
         <select value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="all">すべて</option>
-          <option value="lastWrong">いま間違っている（最新が×）</option>
+          <option value="lastWrong">最新が×</option>
           <option value="everWrong">1回でも間違えた</option>
           <option value="multiWrong">2回以上間違えた</option>
           <option value="notGraduated">まだ卒業していない（連続○が3回未満）</option>
@@ -170,7 +170,7 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
           </tbody>
         </table>
       </div>
-      <p className="hint">○・×は「その問題の正解・不正解の合計回数」です。「いま間違っている」は、いちばん新しい回の結果が×の問題です。連続○が3回になると卒業（🎓）です。回を「すべての回」にすると、回をまたいで抽出できます。</p>
+      <p className="hint">○・×は「その問題の正解・不正解の合計回数」です。「最新が×」は、いちばん新しい回の結果が×の問題です。連続○が3回になると卒業（🎓）です。回を「すべての回」にすると、回をまたいで抽出できます。</p>
       {editing && (
         <EditModal
           problem={editing}
@@ -426,7 +426,7 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
 
 // 出題・印刷：条件で問題を抽出 → 出題を作って縦書きプリントを印刷 → その出題の採点を登録
 const CONDITIONS = [
-  ['lastWrong', 'いま間違っている（最新が×）'],
+  ['lastWrong', '最新が×'],
   ['multiWrong', '2回以上間違えた'],
   ['everWrong', '1回でも間違えた'],
   ['notGraduated', 'まだ卒業していない（連続○が3回未満・解いたことがある）']
