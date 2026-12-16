@@ -426,12 +426,16 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
 
 // 出題・印刷：条件で問題を抽出 → 出題を作って縦書きプリントを印刷 → その出題の採点を登録
 const CONDITIONS = [
+  ['all', 'すべての問題'],
+  ['unsolved', 'まだ解いていない（採点が1回もない）'],
   ['lastWrong', '最新が×'],
   ['multiWrong', '2回以上間違えた'],
   ['everWrong', '1回でも間違えた'],
   ['notGraduated', 'まだ卒業していない（連続○が3回未満・解いたことがある）']
 ]
 function matches(cond, r) {
+  if (cond === 'all') return true
+  if (cond === 'unsolved') return r.attempts.length === 0
   if (cond === 'lastWrong') return !!(r.last && !r.last.is_correct)
   if (cond === 'multiWrong') return r.wrong >= 2
   if (cond === 'everWrong') return r.wrong >= 1
@@ -469,6 +473,8 @@ function buildReviewSet(rows, { total, wrong, days }) {
       ...shuffled(rows.filter((r) => r.attempts.length > 0 && !r.graduated && !used.has(r.problem.id) && !(r.last && !r.last.is_correct)))]
     picked = [...picked, ...rest.slice(0, total - picked.length)]
   }
+  // ×も卒業ずみもまだ一つもない（採点前の問題集）ときだけ、まだ解いていない問題から出す
+  if (picked.length === 0) picked = shuffled(rows.filter((r) => r.attempts.length === 0)).slice(0, total)
   return {
     list: shuffled(picked),
     wrongCount: picked.filter((r) => r.last && !r.last.is_correct).length,
