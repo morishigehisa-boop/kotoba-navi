@@ -107,6 +107,11 @@ function KotobaAdmin() {
       .finally(() => setLoading(false))
   }
   useEffect(load, [])
+  useEffect(() => {
+    const prev = document.title
+    document.title = '勉強アプリ（管理）'
+    return () => { document.title = prev }
+  }, [])
 
   // 変更のあと：読み込み直して、お知らせを出す
   async function changed(message) {
