@@ -106,6 +106,9 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .text { writing-mode: vertical-rl; flex: none; height: 108mm; font-size: 13pt; line-height: 1.6; }
 .text .a { font-weight: 700; font-size: 15pt; background: #e6e6e6; padding: 0.8mm 0; text-decoration: underline; text-decoration-thickness: 0.5mm; text-underline-offset: 1.2mm; }
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
+.text ruby { ruby-position: over; }
+.text .a { text-underline-position: left; }
+.text rt { font-size: 6pt; font-weight: 400; text-decoration: none; line-height: 1; }
 .boxes { display: flex; flex-direction: column; gap: 2mm; }
 .boxes.two { flex-direction: row-reverse; gap: 2.5mm; }
 .stack { display: flex; flex-direction: column; gap: 2mm; }
@@ -115,6 +118,23 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .grp .c:first-child { margin-top: 0; }
 @media print { .noprint { display: none; } }
 `
+
+// 答えのルビ：読み（target_text）のカタカナをひらがなに直し、答えの末尾の送りがなと読みの末尾が同じなら、その分を除いた漢字部分だけにルビを付ける
+const toHira = (s) => String(s ?? '').replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+export function rubyAnswer(answer, target) {
+  const a = String(answer ?? '')
+  const r = toHira(String(target ?? '').trim())
+  if (!a || !r) return esc(a)
+  let base = a
+  let yomi = r
+  const okuri = (a.match(/[\u3041-\u3096]+$/) || [''])[0]
+  if (okuri && r.endsWith(okuri) && r.length > okuri.length) {
+    base = a.slice(0, a.length - okuri.length)
+    yomi = r.slice(0, r.length - okuri.length)
+    return `<ruby>${esc(base)}<rt>${esc(yomi)}</rt></ruby>${esc(okuri)}`
+  }
+  return `<ruby>${esc(base)}<rt>${esc(yomi)}</rt></ruby>`
+}
 
 export function buildPracticeHtml(items, { title = '練習用プリント' } = {}) {
   // 1問ぶんの部品。3文字以下の答えは「縦に3回×横に2列」（幅が小さい）、4文字以上は「横3列×縦2段」（幅が広い）
@@ -130,7 +150,7 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
     return {
       w,
       html: `<div class="item" style="width:${w}mm"><div class="side"><div class="no">${n}</div>` +
-        `<div class="text">${esc(p.before_text)}<span class="a">${esc(p.answer)}</span>${esc(p.after_text)}</div>` +
+        `<div class="text">${esc(p.before_text)}<span class="a">${rubyAnswer(p.answer, p.target_text)}</span>${esc(p.after_text)}</div>` +
         `<div class="code">P${p.id}</div></div>${boxes}</div>`
     }
   }
