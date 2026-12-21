@@ -1,4 +1,4 @@
-// 紙の問題集の「間違い直し」プリント（縦書き・A4・1枚20問・答えは別紙）のHTMLを作る。
+// 紙の問題集の「間違い直し」プリント（縦書き・B5・1枚20問・答えは別紙）のHTMLを作る。
 // items: [{ id, before_text, target_text, after_text, answer }]
 const PER_PAGE = 20
 const PER_ROW = 10
@@ -6,23 +6,23 @@ const PER_ROW = 10
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const CSS = `
-@page { size: A4 portrait; margin: 8mm; }
+@page { size: B5 portrait; margin: 6mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
 .noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
 .noprint .count small { font-size: 14px; color: #333; font-weight: 400; }
-.sheet { width: 194mm; height: 280mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
+.sheet { width: 170mm; height: 244mm; page-break-after: always; display: grid; grid-template-rows: 1fr 1fr; }
 .sheet:last-child { page-break-after: auto; }
 .row { display: flex; flex-direction: row-reverse; justify-content: flex-start; padding-top: 2mm; }
 .row + .row { border-top: 0.4mm solid #000; }
-.cell { width: 19.4mm; display: flex; flex-direction: column; align-items: center; }
+.cell { width: 17mm; display: flex; flex-direction: column; align-items: center; }
 .cb { width: 4.2mm; height: 4.2mm; border: 0.3mm solid #000; }
 .no { font: 10.5pt sans-serif; margin: 0.6mm 0 1.5mm; }
-.text { writing-mode: vertical-rl; height: 86mm; flex: none; font-size: 12.5pt; line-height: 1.6; }
+.text { writing-mode: vertical-rl; height: 72mm; flex: none; font-size: 11pt; line-height: 1.45; }
 .text .t { text-decoration: underline; text-decoration-thickness: 0.3mm; text-underline-offset: 1.2mm; }
-.box { flex: none; width: 15mm; height: 34mm; border: 0.4mm solid #000; margin-top: 2mm; }
+.box { flex: none; width: 14mm; height: 30mm; border: 0.4mm solid #000; margin-top: 2mm; }
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
 .ans { padding: 6mm 4mm; font-family: sans-serif; }
 .ans h2 { font-size: 14pt; margin: 0 0 4mm; }
@@ -65,7 +65,7 @@ export function buildPrintHtml(items, { title = '間違い直し' } = {}) {
   }
   const answers = `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>` +
-    `<div class="noprint"><div class="count">印刷する枚数：合計 ${Math.ceil(items.length / PER_PAGE) + 1}枚 <small>（問題 ${Math.ceil(items.length / PER_PAGE)}枚 ＋ 答え（保護者用）1枚・${items.length}問）</small></div><button onclick="window.print()">印刷する</button>1〜${Math.ceil(items.length / PER_PAGE)}枚目が問題、最後の1枚が答え（保護者用）です。印刷の設定は「A4・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${Math.ceil(items.length / PER_PAGE) + 1}枚 <small>（問題 ${Math.ceil(items.length / PER_PAGE)}枚 ＋ 答え（保護者用）1枚・${items.length}問）</small></div><button onclick="window.print()">印刷する</button>1〜${Math.ceil(items.length / PER_PAGE)}枚目が問題、最後の1枚が答え（保護者用）です。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + answers + '</body></html>'
 }
 
