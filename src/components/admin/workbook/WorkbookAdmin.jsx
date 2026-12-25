@@ -348,7 +348,55 @@ function GradePanel({ workbookId, lessonRows, lesson, safely, onChanged, notify 
   )
 }
 
-// 集計：回ごとの正解・不正解、にがての問題
+// 集計：進捗を横棒で見せる（卒業／正解ずみ／まだ×／未着手）
+const PROG = [
+  ['grad', '卒業（連続○）', '#2e9e5b'],
+  ['ok', '最新○', '#9bd8b2'],
+  ['ng', '最新×', '#e5534b'],
+  ['none', 'まだ解いていない', '#dfe3e8']
+]
+function statusCounts(list) {
+  const c = { grad: 0, ok: 0, ng: 0, none: 0 }
+  list.forEach((r) => {
+    if (!r.last) c.none++
+    else if (!r.last.is_correct) c.ng++
+    else if (r.graduated) c.grad++
+    else c.ok++
+  })
+  return c
+}
+function StackBar({ counts, total, height = 14 }) {
+  return (
+    <div style={{ display: 'flex', height, borderRadius: height / 2, overflow: 'hidden', background: '#dfe3e8', minWidth: 120 }}
+      role="img" aria-label={PROG.map(([k, l]) => `${l}${counts[k]}問`).join('、')}>
+      {PROG.map(([k, l, color]) => counts[k] > 0 && (
+        <div key={k} title={`${l} ${counts[k]}問`} style={{ width: `${(counts[k] / (total || 1)) * 100}%`, background: color }} />
+      ))}
+    </div>
+  )
+}
+function MiniBar({ ok, total }) {
+  const pct = total ? Math.round((ok / total) * 100) : 0
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+      <span style={{ width: 44 }}>{pct}%</span>
+      <div style={{ flex: 1, height: 8, background: '#fde2e0', borderRadius: 4, overflow: 'hidden', minWidth: 60 }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: '#2e9e5b' }} />
+      </div>
+      <span style={{ color: '#667', width: 48 }}>{ok}／{total}</span>
+    </div>
+  )
+}
+function Legend() {
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', fontSize: 12, margin: '6px 0 10px' }}>
+      {PROG.map(([k, l, color]) => (
+        <span key={k}><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: color, marginRight: 4 }} />{l}</span>
+      ))}
+    </div>
+  )
+}
+
 function StatsPanel({ rows, lessons }) {
   const lessonStats = lessons.map((n) => {
     const list = rows.filter((r) => r.problem.lesson_no === n)
@@ -357,25 +405,46 @@ function StatsPanel({ rows, lessons }) {
       const as = list.map((r) => r.attempts.find((a) => a.round === i + 1)).filter(Boolean)
       return { round: i + 1, total: as.length, ok: as.filter((a) => a.is_correct).length }
     })
-    const done = list.filter((r) => r.last && r.last.is_correct).length
-    return { n, total: list.length, per, done, remaining: list.filter((r) => r.last && !r.last.is_correct).length }
+    return { n, total: list.length, per, counts: statusCounts(list) }
   })
+  const all = statusCounts(rows)
   const weak = rows.filter((r) => r.last && !r.last.is_correct)
+  const pct = (n) => (rows.length ? Math.round((n / rows.length) * 100) : 0)
 
   return (
     <div>
       <div className="card">
+        <h2>全体の進み具合</h2>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 32, fontWeight: 800, color: '#2e9e5b' }}>{pct(all.grad)}%</span>
+          <span className="hint" style={{ margin: 0 }}>卒業 {all.grad}問 ／ 全{rows.length}問（解いた問題：{rows.length - all.none}問、まだ×：{all.ng}問）</span>
+        </div>
+        <StackBar counts={all} total={rows.length} height={20} />
+        <Legend />
+      </div>
+      <div className="card">
         <h2>回ごとの結果</h2>
+        <Legend />
         <div className="table-scroll">
           <table>
-            <thead><tr><th>回</th><th>問題数</th><th>各回の正解／出題</th><th>いま正解ずみ</th><th>まだ×</th></tr></thead>
+            <thead><tr><th>回</th><th>問題数</th><th style={{ minWidth: 180 }}>進み具合</th><th>各回の正解率</th><th>まだ×</th></tr></thead>
             <tbody>
               {lessonStats.map((s) => (
                 <tr key={s.n}>
                   <td>第{s.n}回</td><td>{s.total}</td>
-                  <td>{s.per.map((p) => `${p.round}回目 ${p.ok}／${p.total}`).join('　')}</td>
-                  <td>{s.done}（{s.total ? Math.round((s.done / s.total) * 100) : 0}%）</td>
-                  <td>{s.remaining}</td>
+                  <td>
+                    <StackBar counts={s.counts} total={s.total} />
+                    <div style={{ fontSize: 12, color: '#667', marginTop: 2 }}>卒業 {s.counts.grad}／{s.total}（{s.total ? Math.round((s.counts.grad / s.total) * 100) : 0}%）</div>
+                  </td>
+                  <td>
+                    {s.per.map((p) => (
+                      <div key={p.round} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ fontSize: 12, width: 42 }}>{p.round}回目</span>
+                        <div style={{ flex: 1 }}><MiniBar ok={p.ok} total={p.total} /></div>
+                      </div>
+                    ))}
+                  </td>
+                  <td>{s.counts.ng}</td>
                 </tr>
               ))}
             </tbody>
