@@ -47,9 +47,10 @@ function sheet(items, offset) {
   return `<div class="sheet">${rows.join('')}</div>`
 }
 
-export function buildPrintHtml(items, { title = '間違い直し' } = {}) {
+// part: 'all'＝問題＋答え／'questions'＝問題だけ／'answers'＝答え（保護者用）だけ
+export function buildPrintHtml(items, { title = '間違い直し', part = 'all' } = {}) {
   const sheets = []
-  for (let i = 0; i < items.length; i += PER_PAGE) sheets.push(sheet(items.slice(i, i + PER_PAGE), i))
+  if (part !== 'answers') for (let i = 0; i < items.length; i += PER_PAGE) sheets.push(sheet(items.slice(i, i + PER_PAGE), i))
   // 答え（保護者用・別紙）：4列
   const cols = 4
   const per = Math.ceil(items.length / cols)
@@ -64,9 +65,15 @@ export function buildPrintHtml(items, { title = '間違い直し' } = {}) {
     trs.push(`<tr>${tds}</tr>`)
   }
   const answers = `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
+  const qPages = Math.ceil(items.length / PER_PAGE)
+  const info = part === 'questions'
+    ? { n: qPages, small: `問題 ${qPages}枚・${items.length}問・答えは付きません`, note: `全${qPages}枚が問題です。` }
+    : part === 'answers'
+      ? { n: 1, small: `答え（保護者用）1枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
+      : { n: qPages + 1, small: `問題 ${qPages}枚 ＋ 答え（保護者用）1枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の1枚が答え（保護者用）です。` }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>` +
-    `<div class="noprint"><div class="count">印刷する枚数：合計 ${Math.ceil(items.length / PER_PAGE) + 1}枚 <small>（問題 ${Math.ceil(items.length / PER_PAGE)}枚 ＋ 答え（保護者用）1枚・${items.length}問）</small></div><button onclick="window.print()">印刷する</button>1〜${Math.ceil(items.length / PER_PAGE)}枚目が問題、最後の1枚が答え（保護者用）です。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
-    sheets.join('') + answers + '</body></html>'
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button onclick="window.print()">印刷する</button>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    sheets.join('') + (part === 'questions' ? '' : answers) + '</body></html>'
 }
 
 // 非同期の処理のあとでも開けるように、先に openBlankWindow() で窓を開けておき、あとから渡してもよい

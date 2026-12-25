@@ -547,9 +547,9 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
   const mine = sessions.filter((s) => s.workbook_id === workbookId)
   const itemsOf = (sid) => sessionItems.filter((i) => i.session_id === sid).sort((a, b) => a.position - b.position)
 
-  const printSession = (sid, title) => {
+  const printSession = (sid, title, part = 'all') => {
     const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
-    openPrintWindow(probs, { title })
+    openPrintWindow(probs, { title, part })
   }
 
   // これまでの出題から練習用プリントを印刷（出題に入っている問題を、その順番で）
@@ -558,7 +558,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
     openPracticeWindow(probs, { title: `練習用プリント ${title}` })
   }
 
-  const make = safely(async () => {
+  const make = (part) => safely(async () => {
     if (picked.length === 0) { notify('該当する問題がありません'); return }
     // ランダムのときは、該当する問題全体からランダムに選んで並べる（最大問題数があれば、その数だけ抜き出す）
     let list = picked
@@ -581,7 +581,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       throw e
     }
     await onChanged(`出題を作りました（${list.length}問）`)
-    openPrintWindow(list.map((r) => r.problem), { title }, win)
+    openPrintWindow(list.map((r) => r.problem), { title, part }, win)
   })
 
   // 練習用プリント：出題とは別に、同じ対象の問題を「答え入りの文＋6回書く箱」で印刷する（出題の記録・採点はなし）
@@ -677,10 +677,12 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           </table>
         </div>
         <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
-          <button className="btn btn-primary" onClick={make}>出題プリント印刷（{picked.length}問{shuffle ? '・ランダム' : ''}）</button>{' '}
+          <button className="btn btn-primary" onClick={make('all')}>出題プリント印刷（問題＋答え・{picked.length}問{shuffle ? '・ランダム' : ''}）</button>{' '}
+          <button className="btn btn-secondary" onClick={make('questions')}>問題だけ印刷</button>{' '}
+          <button className="btn btn-secondary" onClick={make('answers')}>答えだけ印刷</button>{' '}
           <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.length}問）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、最後に答え（保護者用）が付きます。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「これまでの出題」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
       </div>
 
       <div className="card">
@@ -699,6 +701,8 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
                     <td>{s.title}</td><td>{items.length}</td><td>{done}／{items.length}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       <button className="btn btn-secondary" onClick={() => safely(async () => printSession(s.id, s.title))()}>もう一度印刷</button>{' '}
+                      <button className="btn btn-secondary" onClick={() => safely(async () => printSession(s.id, s.title, 'questions'))()}>問題だけ</button>{' '}
+                      <button className="btn btn-secondary" onClick={() => safely(async () => printSession(s.id, s.title, 'answers'))()}>答えだけ</button>{' '}
                       <button className="btn btn-secondary" onClick={() => safely(async () => practiceSession(s.id, s.title))()}>練習用プリント印刷</button>{' '}
                       <button className="btn btn-primary" onClick={() => setGrading(s)}>採点を登録</button>{' '}
                       <button className="btn btn-secondary" onClick={() => remove(s)}>削除</button>
