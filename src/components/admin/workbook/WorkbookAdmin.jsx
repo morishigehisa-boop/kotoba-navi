@@ -13,11 +13,11 @@ import KanjiMap from '../../common/KanjiMap'
 import { fetchMapKanji, fetchProblemKanjiLinks, buildKanjiStatus, linkProblemsToKanji } from '../../../lib/kanjiMap'
 
 const TABS = [
-  ['list', '問題・成績一覧'],
   ['print', '出題・印刷'],
-  ['grade', '採点を登録'],
-  ['map', '漢字マップ'],
   ['stats', '集計'],
+  ['map', '漢字マップ'],
+  ['grade', '採点を登録'],
+  ['list', '問題・成績一覧'],
   ['add', '問題を追加']
 ]
 
@@ -28,7 +28,7 @@ const sentence = (p, showAnswer) => (
 
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
 export default function WorkbookAdmin() {
-  const [tab, setTab] = useState('list')
+  const [tab, setTab] = useState('print')
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [workbookId, setWorkbookId] = useState(null)
