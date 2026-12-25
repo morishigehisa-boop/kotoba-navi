@@ -231,13 +231,46 @@ function EditModal({ problem, onClose, onSave, onDelete, notify }) {
   )
 }
 
+// 採点を保存したあと、今回×だった問題だけの問題集（出題）を作って印刷する
+function WrongSetModal({ workbookId, wrong, label, onClose, safely, onChanged }) {
+  const title = `${label} ×の問題 ${wrong.length}問`
+  const make = safely(async () => {
+    const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
+    try {
+      await createWorkbookSession({
+        workbookId, title, kind: 'review', conditions: { condition: 'thisTimeWrong', source: label },
+        problemIds: wrong.map((p) => p.id)
+      })
+    } catch (e) {
+      if (win) win.close()
+      throw e
+    }
+    onClose()
+    await onChanged(`×の問題集を作りました（${wrong.length}問）`)
+    openPrintWindow(wrong, { title }, win)
+  })
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+        <h2>×の問題集を作りますか？</h2>
+        <p>今回×だった問題が {wrong.length}問 あります。この{wrong.length}問だけの問題集を作って印刷できます（「出題・印刷」にも残ります）。</p>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onClose}>作らない</button>
+          <button className="btn btn-primary" onClick={make}>×の問題集を作って印刷</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // 採点を登録：回を選んで、問題ごとに○×を付けて保存する。2回目以降は、前の回で×だった問題だけを出す
-function GradePanel({ lessonRows, lesson, safely, onChanged, notify }) {
+function GradePanel({ workbookId, lessonRows, lesson, safely, onChanged, notify }) {
   if (lesson === 'all') return <div className="card"><p className="hint">採点の登録は、上で回を選んでから行ってください。</p></div>
   const next = maxRound(lessonRows) + 1
   const [round, setRound] = useState(next)
   const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE'))
   const [marks, setMarks] = useState({})
+  const [wrongSet, setWrongSet] = useState(null)
   useEffect(() => { setRound(maxRound(lessonRows) + 1); setMarks({}) }, [lesson]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // その回で出題する問題：1回目は全問、2回目以降は「直前の回までで、最新が×」の問題
@@ -259,8 +292,10 @@ function GradePanel({ lessonRows, lesson, safely, onChanged, notify }) {
     if (marked.length === 0) { notify('○か×を付けた問題がありません'); return }
     const when = new Date(`${date}T12:00:00`).toISOString()
     await saveWorkbookAttempts(round, marked.map((r) => ({ problem_id: r.problem.id, is_correct: current(r) })), when)
+    const wrong = marked.filter((r) => current(r) === false).map((r) => r.problem)
     setMarks({})
     await onChanged(`${round}回目の結果を${marked.length}問ぶん登録しました`)
+    if (wrong.length > 0) setWrongSet({ wrong, label: `第${lesson}回 ${round}回目` })
   })
   const clear = safely(async () => {
     const ids = targets.filter((r) => r.attempts.some((a) => a.round === round)).map((r) => r.problem.id)
@@ -308,6 +343,7 @@ function GradePanel({ lessonRows, lesson, safely, onChanged, notify }) {
         <button className="btn btn-secondary" onClick={clear}>この回の結果を消す</button>
       </div>
       <p className="hint">2回目以降は、前の回で×だった問題だけが出ます。同じ回をもう一度保存すると上書きされます。</p>
+      {wrongSet && <WrongSetModal workbookId={workbookId} {...wrongSet} onClose={() => setWrongSet(null)} safely={safely} onChanged={onChanged} />}
     </div>
   )
 }
@@ -504,6 +540,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
   const [rv, setRv] = useState(loadReviewSettings)
   const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
+  const [wrongSet, setWrongSet] = useState(null)
   const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
   const rowById = useMemo(() => new Map(allRows.map((r) => [r.problem.id, r])), [allRows])
@@ -681,12 +718,16 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           onClose={() => setGrading(null)}
           onSave={safely(async (results, date) => {
             await saveSessionAttempts(grading.id, results, new Date(`${date}T12:00:00`).toISOString())
+            const wrong = results.filter((r) => !r.is_correct).map((r) => rowById.get(r.problem_id)?.problem).filter(Boolean)
+            const label = grading.title
             setGrading(null)
             await onChanged(`${results.length}問の採点を登録しました`)
+            if (wrong.length > 0) setWrongSet({ wrong, label })
           })}
           notify={notify}
         />
       )}
+      {wrongSet && <WrongSetModal workbookId={workbookId} {...wrongSet} onClose={() => setWrongSet(null)} safely={safely} onChanged={onChanged} />}
     </div>
   )
 }
