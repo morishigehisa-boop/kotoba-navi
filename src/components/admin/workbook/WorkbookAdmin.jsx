@@ -482,15 +482,29 @@ function buildReviewSet(rows, { total, wrong, days }) {
   }
 }
 
+// 選んだ回の表示名：空＝すべて、連続する回は「第1〜3回」のようにまとめる
+function lessonLabelOf(sel) {
+  if (sel.length === 0) return 'すべての回'
+  const a = [...sel].sort((x, y) => x - y)
+  const parts = []
+  for (let i = 0; i < a.length;) {
+    let j = i
+    while (j + 1 < a.length && a[j + 1] === a[j] + 1) j++
+    parts.push(j - i >= 2 ? `${a[i]}〜${a[j]}` : a.slice(i, j + 1).join('・'))
+    i = j + 1
+  }
+  return `第${parts.join('・')}回`
+}
+
 function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
-  const [lessonSel, setLessonSel] = useState('all')
+  const [lessonSel, setLessonSel] = useState([]) // 選んだ回の配列（空＝すべての回）
   const [limit, setLimit] = useState('')
   const [shuffle, setShuffle] = useState(false)
   const [rv, setRv] = useState(loadReviewSettings)
   const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
-  const candidates = allRows.filter((r) => (lessonSel === 'all' || r.problem.lesson_no === Number(lessonSel)) && matches(cond, r))
+  const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
   const rowById = useMemo(() => new Map(allRows.map((r) => [r.problem.id, r])), [allRows])
   const mine = sessions.filter((s) => s.workbook_id === workbookId)
@@ -517,12 +531,12 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       list = limit ? a.slice(0, Number(limit)) : a
     }
     const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
-    const lessonLabel = lessonSel === 'all' ? 'すべての回' : `第${lessonSel}回`
+    const lessonLabel = lessonLabelOf(lessonSel)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     const title = `${lessonLabel} ${condLabel} ${list.length}問${shuffle ? '（ランダム）' : ''}`
     try {
       await createWorkbookSession({
-        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel, limit: limit || null, shuffle },
+        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel.length === 0 ? 'all' : lessonSel, limit: limit || null, shuffle },
         problemIds: list.map((r) => r.problem.id)
       })
     } catch (e) {
@@ -541,7 +555,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       const a = shuffled(candidates)
       list = limit ? a.slice(0, Number(limit)) : a
     }
-    const lessonLabel = lessonSel === 'all' ? 'すべての回' : `第${lessonSel}回`
+    const lessonLabel = lessonLabelOf(lessonSel)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     openPracticeWindow(list.map((r) => r.problem), { title: `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問` })
   })
@@ -592,10 +606,16 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       <div className="card">
         <h2>出題を作って印刷</h2>
         <div className="filters">
-          <select value={lessonSel} onChange={(e) => setLessonSel(e.target.value)}>
-            <option value="all">すべての回</option>
-            {lessons.map((n) => <option key={n} value={n}>第{n}回</option>)}
-          </select>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            <button className={`btn ${lessonSel.length === 0 ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setLessonSel([])}>すべての回</button>
+            {lessons.map((n) => {
+              const on = lessonSel.includes(n)
+              return (
+                <button key={n} className={`btn ${on ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={on}
+                  onClick={() => setLessonSel((o) => (on ? o.filter((x) => x !== n) : [...o, n]))}>第{n}回</button>
+              )
+            })}
+          </div>
           <select value={cond} onChange={(e) => setCond(e.target.value)}>
             {CONDITIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
