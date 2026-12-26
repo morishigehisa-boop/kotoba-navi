@@ -82,6 +82,28 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
 const PRINT_SCRIPT = `<script>
 (function () {
   var msg = document.getElementById('pmsg');
+  // 枚数が多いと Chrome の印刷プレビューが止まることがあるので、4枚ずつに分けて印刷できるようにする
+  var sheets = Array.prototype.slice.call(document.querySelectorAll('.sheet'));
+  var ans = document.querySelector('.ans');
+  var cnt = document.querySelector('.noprint .count');
+  var STEP = 4;
+  if (sheets.length > STEP) {
+    var sel = document.createElement('select');
+    sel.style.cssText = 'font-size:15px;padding:5px;margin-right:10px';
+    var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o) };
+    for (var i = 0; i < sheets.length; i += STEP) add(i, (i + 1) + '〜' + Math.min(i + STEP, sheets.length) + '枚目を印刷' + (ans && i + STEP >= sheets.length ? '（答え付き）' : ''));
+    add('all', 'すべて（' + sheets.length + '枚）を一度に印刷');
+    var apply = function () {
+      var from = sel.value === 'all' ? 0 : +sel.value, to = sel.value === 'all' ? sheets.length : Math.min(from + STEP, sheets.length);
+      sheets.forEach(function (sh, k) { sh.style.display = k >= from && k < to ? '' : 'none' });
+      if (ans) ans.style.display = to >= sheets.length ? '' : 'none';
+      var n = to - from + (ans && to >= sheets.length ? 1 : 0);
+      if (cnt && cnt.firstChild) cnt.firstChild.nodeValue = '印刷する枚数：合計 ' + n + '枚 ';
+    };
+    sel.addEventListener('change', apply);
+    document.getElementById('pbtn').parentNode.insertBefore(sel, document.getElementById('pbtn'));
+    apply();
+  }
   document.getElementById('pbtn').addEventListener('click', function () {
     msg.textContent = '';
     try { window.focus(); window.print() } catch (e) { msg.textContent = '印刷を始められませんでした。Ctrl+P を押すか、「HTMLを保存」して Chrome / Edge で開いてください。' }
