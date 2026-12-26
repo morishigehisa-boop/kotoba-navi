@@ -5,7 +5,7 @@ import { fetchAllRows, run } from './db'
 // 採点結果は workbook_attempts に「問題 × 回（round）」で1行。round 1 = 最初のテスト、2以降 = 間違い直し。
 
 // プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
-const WORKBOOK_ORDER = ['漢字と言葉5年下', '漢字テストシリーズ5年下']
+const WORKBOOK_ORDER = ['漢字と言葉6年上', '漢字と言葉5年下', '漢字テストシリーズ5年下']
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
 export const fetchWorkbooks = async () => {
   const rows = await run(supabase.from('workbooks').select('*').order('id', { ascending: true }))
