@@ -9,9 +9,10 @@ import { isHorizontalWorkbook } from './workbookApi'
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap');
 @page { size: 182mm 257mm; margin: 6mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
+body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
 .noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
@@ -27,7 +28,7 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 .text .t { text-decoration: underline; text-decoration-thickness: 0.3mm; text-underline-offset: 1.2mm; }
 .box { flex: none; width: 14mm; height: 30mm; border: 0.4mm solid #000; margin-top: 2mm; }
 .code { font: 6pt sans-serif; color: #888; margin-top: 0.8mm; }
-.ans { padding: 6mm 4mm; font-family: sans-serif; }
+.ans { padding: 6mm 4mm; }
 .ans h2 { font-size: 14pt; margin: 0 0 4mm; }
 .ans table { width: 100%; border-collapse: collapse; }
 .ans td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid #bbb; font-size: 12pt; }
@@ -141,7 +142,7 @@ const PRINT_SCRIPT = `<script>
   }
   document.getElementById('pbtn').addEventListener('click', function () {
     msg.textContent = '';
-    try { window.focus(); window.print() } catch (e) { msg.textContent = '印刷を始められませんでした。Ctrl+P を押すか、「HTMLを保存」して Chrome / Edge で開いてください。' }
+    try { window.focus(); (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () { window.print() }) } catch (e) { msg.textContent = '印刷を始められませんでした。Ctrl+P を押すか、「HTMLを保存」して Chrome / Edge で開いてください。' }
   });
   document.getElementById('sbtn').addEventListener('click', function () {
     var html = '<!doctype html>' + document.documentElement.outerHTML;
@@ -186,9 +187,10 @@ const ITEM_W_NARROW = 41.5 // 答えが3文字以下の問題の幅
 const ITEM_W_WIDE = 55.5 // 答えが4文字以上の問題の幅
 
 const PRACTICE_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap');
 @page { size: 182mm 257mm; margin: 6mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
+body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
 .noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
@@ -273,9 +275,10 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
 
 // 横書きの練習用プリント（社会など）：答えを埋めた文（答えは【】）の下に、答えを4回書くマス目。答えの文字数でマスの大きさ・並べ方を変える
 const PRACTICE_H_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap');
 @page { size: 182mm 257mm; margin: 6mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
+body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
 .noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
 .noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }

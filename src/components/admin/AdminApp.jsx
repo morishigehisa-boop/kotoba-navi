@@ -55,6 +55,12 @@ export default function AdminApp() {
   const [area, setAreaState] = useState(() => (['home', 'workbook', 'social'].includes(loadString(STORAGE_KEYS.adminArea)) ? loadString(STORAGE_KEYS.adminArea) : 'kotoba'))
   const setArea = (a) => { setAreaState(a); saveString(STORAGE_KEYS.adminArea, a) }
   const [homeTab, setHomeTab] = useState('calendar')
+  // ブラウザのタブの名前（子ども画面は「勉強がんばるアプリ」のまま）
+  useEffect(() => {
+    const prev = document.title
+    document.title = '勉強がんばるアプリ 管理'
+    return () => { document.title = prev }
+  }, [])
 
   return (
     <div className="wrap">
@@ -109,11 +115,6 @@ function KotobaAdmin() {
       .finally(() => setLoading(false))
   }
   useEffect(load, [])
-  useEffect(() => {
-    const prev = document.title
-    document.title = '勉強アプリ（管理）'
-    return () => { document.title = prev }
-  }, [])
 
   // 変更のあと：読み込み直して、お知らせを出す
   async function changed(message) {
