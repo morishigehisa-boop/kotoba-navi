@@ -33,7 +33,8 @@ export function WorkbookList({ onStart }) {
       <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 出題中の問題集</div>
       {open.map(({ s, total, left }) => (
         <button key={s.id} className="btn btn-reveal" onClick={() => onStart(s)}>
-          {s.title}（のこり {left}／{total}問）
+          <div>{s.title}</div>
+          <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
         </button>
       ))}
     </div>
