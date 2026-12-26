@@ -196,7 +196,7 @@ const toHira = (s) => String(s ?? '').replace(/[\u30A1-\u30F6]/g, (c) => String.
 export function rubyAnswer(answer, target) {
   const a = String(answer ?? '')
   const r = toHira(String(target ?? '').trim())
-  if (!a || !r) return esc(a)
+  if (!a || !r || !/[\u3041-\u3096]/.test(r)) return esc(a) // 読みが無い（社会などの空欄）ときはルビなし
   let base = a
   let yomi = r
   const okuri = (a.match(/[\u3041-\u3096]+$/) || [''])[0]
