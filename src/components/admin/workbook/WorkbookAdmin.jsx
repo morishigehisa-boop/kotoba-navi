@@ -621,7 +621,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
     openPrintWindow(probs, { title, part })
   }
 
-  // これまでの出題から練習用プリントを印刷（出題に入っている問題を、その順番で）
+  // 出題中の問題集から練習用プリントを印刷（出題に入っている問題を、その順番で）
   const practiceSession = (sid, title) => {
     const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
     openPracticeWindow(probs, { title: `練習用プリント ${title}` })
@@ -751,11 +751,11 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           <button className="btn btn-secondary" onClick={make('answers')}>答えだけ印刷</button>{' '}
           <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.length}問）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「これまでの出題」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「出題中の問題集」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
       </div>
 
       <div className="card">
-        <h2>これまでの出題（{mine.length}）</h2>
+        <h2>出題中の問題集（{mine.length}）</h2>
         <div className="table-scroll">
           <table>
             <thead><tr><th>日付</th><th>内容</th><th>問題数</th><th>採点ずみ</th><th></th></tr></thead>

@@ -1,0 +1,123 @@
+import { useEffect, useState } from 'react'
+import { LoadingView, ErrorView } from '../../common/Status'
+import { StudyHeader } from '../AnswerButtons'
+import {
+  fetchWorkbookSessions, fetchWorkbookSessionItems, fetchWorkbookProblems, fetchWorkbookAttempts, saveSessionAttempts
+} from '../../../lib/workbookApi'
+
+// 出題中の問題集：問題を見る → 紙に書く → 答えを見る → ○×を入れる（採点が登録される）
+
+// 一覧：出題ごとに、残りの問題数を出す
+export function WorkbookList({ onStart }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    Promise.all([fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchWorkbookAttempts()])
+      .then(([sessions, items, attempts]) => {
+        const done = new Set(attempts.filter((a) => a.session_id).map((a) => `${a.session_id}:${a.problem_id}`))
+        const rows = sessions.map((s) => {
+          const its = items.filter((i) => i.session_id === s.id)
+          const left = its.filter((i) => !done.has(`${s.id}:${i.problem_id}`)).length
+          return { s, total: its.length, left }
+        }).filter((r) => r.total > 0)
+        setData(rows)
+      })
+      .catch((e) => { console.error(e); setError(true) })
+  }, [])
+  if (error) return <div className="card"><div>よみこめなかったよ</div></div>
+  if (!data) return null
+  const open = data.filter((r) => r.left > 0)
+  if (open.length === 0) return null
+  return (
+    <div className="card" style={{ alignItems: 'stretch', textAlign: 'left', marginBottom: 12 }}>
+      <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 出題中の問題集</div>
+      {open.map(({ s, total, left }) => (
+        <button key={s.id} className="btn btn-reveal" onClick={() => onStart(s)}>
+          {s.title}（のこり {left}／{total}問）
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function WorkbookSolve({ session, onExit }) {
+  const [state, setState] = useState(null)
+  const [error, setError] = useState(false)
+  const [idx, setIdx] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [score, setScore] = useState({ ok: 0, ng: 0 })
+
+  function load() {
+    setError(false)
+    Promise.all([fetchWorkbookSessionItems(), fetchWorkbookProblems(), fetchWorkbookAttempts()])
+      .then(([items, problems, attempts]) => {
+        const pById = new Map(problems.map((p) => [p.id, p]))
+        const todo = items
+          .filter((i) => i.session_id === session.id)
+          .sort((a, b) => a.position - b.position)
+          .map((i) => pById.get(i.problem_id))
+          .filter(Boolean)
+          .filter((p) => !attempts.some((a) => a.session_id === session.id && a.problem_id === p.id))
+        setState({ todo, attempts })
+      })
+      .catch((e) => { console.error(e); setError(true) })
+  }
+  useEffect(load, [session.id])
+
+  if (error) return <ErrorView onRetry={load} />
+  if (!state) return <LoadingView />
+  const { todo, attempts } = state
+  const total = todo.length
+
+  if (idx >= total) {
+    return (
+      <div className="card">
+        <div style={{ fontSize: 22, fontWeight: 800 }}>{total === 0 ? 'ぜんぶ終わっているよ' : 'おつかれさま！'}</div>
+        {total > 0 && <div style={{ fontSize: 18, margin: '12px 0' }}>⭕ {score.ok}問　❌ {score.ng}問</div>}
+        <button className="btn btn-reveal" onClick={onExit}>もどる</button>
+      </div>
+    )
+  }
+
+  const p = todo[idx]
+  async function answer(ok) {
+    if (saving) return
+    setSaving(true)
+    try {
+      // 回（round）は、その問題の次の回
+      const round = attempts.filter((a) => a.problem_id === p.id).reduce((m, a) => Math.max(m, a.round), 0) + 1
+      await saveSessionAttempts(session.id, [{ problem_id: p.id, round, is_correct: ok }], new Date().toISOString())
+      state.attempts = [...attempts, { problem_id: p.id, round, is_correct: ok, session_id: session.id }]
+      setScore((s) => (ok ? { ...s, ok: s.ok + 1 } : { ...s, ng: s.ng + 1 }))
+      setRevealed(false)
+      setIdx(idx + 1)
+    } catch (e) {
+      console.error(e)
+      window.alert('保存できなかったよ。もう一度おしてね')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <StudyHeader done={idx} total={total} onQuit={onExit} />
+      <div className="card">
+        <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}　{idx + 1}／{total}</div>
+        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0' }}>
+          {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
+        </div>
+        {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
+      </div>
+      {!revealed ? (
+        <button className="btn btn-reveal" onClick={() => setRevealed(true)}>タップして答えを見る</button>
+      ) : (
+        <div className="btn-row">
+          <button className="btn btn-bad" disabled={saving} onClick={() => answer(false)}>❌ まちがい</button>
+          <button className="btn btn-ok" disabled={saving} onClick={() => answer(true)}>⭕ せいかい</button>
+        </div>
+      )}
+    </>
+  )
+}
