@@ -72,19 +72,52 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
       ? { n: 1, small: `答え（保護者用）1枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
       : { n: qPages + 1, small: `問題 ${qPages}枚 ＋ 答え（保護者用）1枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の1枚が答え（保護者用）です。` }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>` +
-    `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button onclick="window.print()">印刷する</button>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
-    sheets.join('') + (part === 'questions' ? '' : answers) + '</body></html>'
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    sheets.join('') + (part === 'questions' ? '' : answers) + PRINT_SCRIPT + '</body></html>'
+}
+
+
+// 印刷ボタンの動き。インラインの onclick ではなく、ページ内のスクリプトで登録する。
+// 印刷が始まらない環境（アプリ内ブラウザなど）のために、Ctrl+P の案内と「HTMLを保存」（保存して普通のブラウザで開けば印刷できる）を付ける。
+const PRINT_SCRIPT = `<script>
+(function () {
+  var msg = document.getElementById('pmsg');
+  document.getElementById('pbtn').addEventListener('click', function () {
+    msg.textContent = '';
+    try { window.focus(); window.print() } catch (e) { msg.textContent = '印刷を始められませんでした。Ctrl+P を押すか、「HTMLを保存」して Chrome / Edge で開いてください。' }
+  });
+  document.getElementById('sbtn').addEventListener('click', function () {
+    var html = '<!doctype html>' + document.documentElement.outerHTML;
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    a.download = (document.title || 'print').replace(/[\\/:*?"<>|]/g, '_') + '.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    msg.textContent = '保存しました。Chrome / Edge で開いて「印刷する」を押してください。';
+  });
+})();
+</script>`
+
+// 印刷用の窓にHTMLを表示する。about:blank に document.write するより、本物のURL(blob)で開くほうが印刷が安定する。
+// 窓が開けない（ポップアップ禁止・アプリ内ブラウザなど）ときは、HTMLファイルとして保存する。
+function showHtml(html, title, win) {
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
+  const w = win || window.open(url, '_blank')
+  if (win) win.location.href = url
+  if (!w) {
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${String(title || 'print').replace(/[\\/:*?"<>|]/g, '_')}.html`
+    document.body.appendChild(a); a.click(); a.remove()
+    throw new Error('印刷用のウィンドウが開けませんでした。代わりにHTMLファイルを保存しました。Chrome / Edge で開いて「印刷する」を押してください。')
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000)
 }
 
 // 非同期の処理のあとでも開けるように、先に openBlankWindow() で窓を開けておき、あとから渡してもよい
 export const openBlankWindow = () => window.open('', '_blank')
 
 export function openPrintWindow(items, options, win) {
-  const w = win || window.open('', '_blank')
-  if (!w) throw new Error('印刷用のウィンドウが開けませんでした（ポップアップを許可してください）')
-  w.document.open()
-  w.document.write(buildPrintHtml(items, options))
-  w.document.close()
+  showHtml(buildPrintHtml(items, options), options?.title, win)
 }
 
 // ---- 練習用プリント ----
@@ -177,14 +210,10 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
     sheets.push(`<div class="sheet">${two.join('')}</div>`)
   }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}</style></head><body>` +
-    `<div class="noprint"><div class="count">印刷する枚数：合計 ${sheets.length}枚 <small>（${items.length}問・B5・答えの別紙はありません）</small></div><button onclick="window.print()">印刷する</button>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
-    sheets.join('') + '</body></html>'
+    `<div class="noprint"><div class="count">印刷する枚数：合計 ${sheets.length}枚 <small>（${items.length}問・B5・答えの別紙はありません）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    sheets.join('') + PRINT_SCRIPT + '</body></html>'
 }
 
 export function openPracticeWindow(items, options) {
-  const w = window.open('', '_blank')
-  if (!w) throw new Error('印刷用のウィンドウが開けませんでした（ポップアップを許可してください）')
-  w.document.open()
-  w.document.write(buildPracticeHtml(items, options))
-  w.document.close()
+  showHtml(buildPracticeHtml(items, options), options?.title)
 }
