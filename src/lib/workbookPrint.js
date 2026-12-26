@@ -271,6 +271,58 @@ export function buildPracticeHtml(items, { title = '練習用プリント' } = {
     sheets.join('') + PRINT_SCRIPT + '</body></html>'
 }
 
+// 横書きの練習用プリント（社会など）：答えを埋めた文（答えは【】）の下に、答えを4回書くマス目。答えの文字数でマスの大きさ・並べ方を変える
+const PRACTICE_H_CSS = `
+@page { size: 182mm 257mm; margin: 6mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
+.noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
+.noprint button { font-size: 15px; padding: 6px 14px; margin-right: 10px; }
+.noprint .count { font: 700 20px sans-serif; color: #b00; margin: 0 0 6px; }
+.noprint .count small { font-size: 14px; color: #333; font-weight: 400; }
+.pages { width: 170mm; }
+.pi { break-inside: avoid; page-break-inside: avoid; padding: 3mm 0 3.5mm; border-bottom: 0.3mm solid #999; }
+.pi .line { display: flex; gap: 2.5mm; align-items: flex-start; }
+.pi .no { font: 10.5pt sans-serif; flex: none; width: 7mm; text-align: right; padding-top: 0.6mm; }
+.pi .text { flex: 1; font-size: 12.5pt; line-height: 1.6; }
+.pi .text b { font-size: 13.5pt; }
+.pi .code { font: 6pt sans-serif; color: #888; flex: none; padding-top: 1.5mm; }
+.rows { margin: 2mm 0 0 9.5mm; display: flex; flex-direction: column; gap: 1.8mm; }
+.rep-row { display: flex; gap: 0; }
+.rep { display: flex; flex-wrap: wrap; max-width: 100%; }
+.rep + .rep { margin-left: 5mm; }
+.c { border: 0.4mm solid #000; margin-left: -0.4mm; margin-top: -0.4mm; }
+.rep .c:first-child { margin-left: 0; }
+@media print { .noprint { display: none; } }
+`
+
+// 先頭の【語群…】【下線の語が…】などの案内は、答えを埋めた文には要らないので外す
+const stripLead = (t) => String(t ?? '').replace(/^【[^】]*】/, '')
+
+export function buildPracticeHtmlH(items, { title = '練習用プリント' } = {}) {
+  const WIDTH = 160.5 // マス目に使える幅(mm)
+  const cells = items.map((p, i) => {
+    // 答えが○（下線の語が正しい問題）のときは、もとの語を答えとして埋める
+    const word = String(p.answer).trim() === '○' ? p.target_text : p.answer
+    const chars = Array.from(String(word ?? '').replace(/\s/g, ''))
+    const len = Math.max(1, chars.length)
+    const size = len <= 6 ? 10 : len <= 12 ? 9 : 8 // 1マスの大きさ(mm)
+    const perRow = Math.max(1, Math.floor((WIDTH + 5) / (len * size + 5))) // 1行に並べる回数
+    const reps = Math.min(4, perRow)
+    const rowsN = Math.ceil(4 / reps)
+    const box = `<div class="c" style="width:${size}mm;height:${size}mm"></div>`
+    const rep = `<div class="rep">${box.repeat(len)}</div>`
+    const rows = Array.from({ length: rowsN }, (_, r) => `<div class="rep-row">${rep.repeat(Math.min(reps, 4 - r * reps))}</div>`).join('')
+    return `<div class="pi"><div class="line"><div class="no">${i + 1}</div>` +
+      `<div class="text">${esc(stripLead(p.before_text))}<b>【${esc(word)}】</b>${esc(p.after_text)}</div>` +
+      `<div class="code">P${p.id}</div></div><div class="rows">${rows}</div></div>`
+  })
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}</style></head><body>` +
+    `<div class="noprint"><div class="count">練習用プリント：${items.length}問 <small>（B5・答えの別紙はありません）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>【　】の答えを見ながら、下のマスに4回ずつ書いて練習します。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
+    `<div class="pages">${cells.join('')}</div>` + PRINT_SCRIPT + '</body></html>'
+}
+
 export function openPracticeWindow(items, options) {
-  showHtml(buildPracticeHtml(items, options), options?.title)
+  const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
+  showHtml((horizontal ? buildPracticeHtmlH : buildPracticeHtml)(items, options), options?.title)
 }
