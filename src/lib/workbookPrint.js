@@ -1,6 +1,8 @@
 // 紙の問題集の「間違い直し」プリント（縦書き・B5・1枚20問・答えは別紙）のHTMLを作る。
 // items: [{ id, before_text, target_text, after_text, answer }]
 const PER_PAGE = 20
+const ANS_ROWS = 28 // 横書きの答えの別紙：1列に並べる行数
+const ANS_ROW_MM = 7.5
 const PER_PAGE_H = 15 // 横書き（社会など）は1枚15問
 const PER_ROW = 10
 
@@ -47,6 +49,14 @@ const CSS_H = `
 .hrow .text { writing-mode: horizontal-tb; height: auto; flex: 1; font-size: 11.5pt; line-height: 1.55; }
 .hrow .box { width: 46mm; height: 11mm; margin: 0; flex: none; border-width: 0 0 0.4mm 0; }
 .hrow .code { flex: none; margin: 0; }
+.ans.h { padding: 0; }
+.ans-page { padding: 6mm 4mm; page-break-after: always; }
+.ans-page:last-child { page-break-after: auto; }
+.ans-page h2 { font-size: 14pt; margin: 0 0 4mm; }
+.agrid { display: grid; grid-auto-flow: column; }
+.ah { display: flex; align-items: center; gap: 2mm; border-bottom: 0.2mm solid #bbb; white-space: nowrap; overflow: hidden; }
+.ah .n { color: #555; font-size: 9pt; width: 8mm; text-align: right; flex: none; }
+.ah .a { font-weight: 700; }
 `
 
 function sheetH(items, offset) {
@@ -77,7 +87,25 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
   const per = horizontal ? PER_PAGE_H : PER_PAGE
   const sheets = []
   if (part !== 'answers') for (let i = 0; i < items.length; i += per) sheets.push((horizontal ? sheetH : sheet)(items.slice(i, i + per), i))
-  // 答え（保護者用・別紙）：4列
+  // 答え（保護者用・別紙）
+  // 横書き（社会など）：上から下へ、いちばん下まで行ったら右の列の上へ。1枚に入りきる数（2列=2×28問、3列=3×28問）で列数を決め、あふれたら次の枚に続ける
+  const answersH = () => {
+    const R = ANS_ROWS
+    const pages = []
+    for (let i = 0; i < items.length; i += 3 * R) {
+      const chunk = items.slice(i, i + 3 * R)
+      const cols = chunk.length <= 2 * R ? 2 : 3
+      const rowsN = chunk.length <= 2 * R ? Math.max(1, Math.ceil(chunk.length / 2)) : R
+      const maxLen = Math.max(1, ...chunk.map((p) => Array.from(String(p.answer ?? '')).length))
+      const inner = 170 / cols - 13 // 答えを入れられる幅(mm)
+      const pt = Math.max(8, Math.min(13, Math.floor((inner / maxLen / 0.3528) * 0.96 * 10) / 10))
+      const cells = chunk.map((p, k) => `<div class="ah"><span class="n">${i + k + 1}</span><span class="a" style="font-size:${pt}pt">${esc(p.answer)}</span></div>`).join('')
+      pages.push(`<div class="ans-page"><h2>こたえ（保護者用）${items.length > 3 * R ? `　${i + 1}〜${i + chunk.length}` : ''}</h2>` +
+        `<div class="agrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rowsN},${ANS_ROW_MM}mm)">${cells}</div></div>`)
+    }
+    return `<div class="ans h">${pages.join('')}</div>`
+  }
+  // 漢字：4列
   const cols = 4
   const perCol = Math.ceil(items.length / cols)
   const trs = []
@@ -90,13 +118,14 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     }
     trs.push(`<tr>${tds}</tr>`)
   }
-  const answers = `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
+  const answers = horizontal ? answersH() : `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
   const qPages = Math.ceil(items.length / per)
+  const aPages = horizontal ? Math.ceil(items.length / (3 * ANS_ROWS)) : 1
   const info = part === 'questions'
     ? { n: qPages, small: `問題 ${qPages}枚・${items.length}問・答えは付きません`, note: `全${qPages}枚が問題です。` }
     : part === 'answers'
-      ? { n: 1, small: `答え（保護者用）1枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
-      : { n: qPages + 1, small: `問題 ${qPages}枚 ＋ 答え（保護者用）1枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の1枚が答え（保護者用）です。` }
+      ? { n: aPages, small: `答え（保護者用）${aPages}枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
+      : { n: qPages + aPages, small: `問題 ${qPages}枚 ＋ 答え（保護者用）${aPages}枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の${aPages}枚が答え（保護者用）です。` }
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}</style></head><body>` +
     `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + (part === 'questions' ? '' : answers) + PRINT_SCRIPT + '</body></html>'
