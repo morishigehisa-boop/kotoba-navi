@@ -6,7 +6,7 @@ const PER_ROW = 10
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const CSS = `
-@page { size: B5 portrait; margin: 6mm; }
+@page { size: 182mm 257mm; margin: 6mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","IPAexMincho",serif; color: #000; }
 .noprint { padding: 8px 12px; background: #eef; font: 14px sans-serif; }
