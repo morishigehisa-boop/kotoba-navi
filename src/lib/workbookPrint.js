@@ -86,6 +86,16 @@ const PRINT_SCRIPT = `<script>
   var sheets = Array.prototype.slice.call(document.querySelectorAll('.sheet'));
   var ans = document.querySelector('.ans');
   var cnt = document.querySelector('.noprint .count');
+  // 用紙の選択。B5用紙で止まるプリンタのために、A4用紙の中央にB5の大きさで並べる方法を用意する
+  var pg = document.createElement('style');
+  document.head.appendChild(pg);
+  var psel = document.createElement('select');
+  psel.style.cssText = 'font-size:15px;padding:5px;margin-right:10px';
+  psel.innerHTML = '<option value="b5">B5の用紙に印刷</option><option value="a4">A4の用紙に印刷（B5の大きさで中央に）</option>';
+  psel.addEventListener('change', function () {
+    pg.textContent = psel.value === 'a4' ? '@page { size: A4 portrait; margin: 26mm 20mm; }' : '';
+  });
+  document.getElementById('pbtn').parentNode.insertBefore(psel, document.getElementById('pbtn'));
   var STEP = 4;
   if (sheets.length > STEP) {
     var sel = document.createElement('select');
