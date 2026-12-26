@@ -7,8 +7,13 @@ import { fetchAllRows, run } from './db'
 // プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
 const WORKBOOK_ORDER = ['漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
+// 社会など、問題文を横書きで印刷する問題集（漢字以外）
+const horizontalIds = new Set()
+export const isHorizontalWorkbook = (id) => horizontalIds.has(id)
 export const fetchWorkbooks = async () => {
   const rows = await run(supabase.from('workbooks').select('*').order('id', { ascending: true }))
+  horizontalIds.clear()
+  rows.forEach((w) => { if (w.subject && w.subject !== '漢字') horizontalIds.add(w.id) })
   return [...rows].sort((a, b) => workbookRank(a) - workbookRank(b) || a.id - b.id)
 }
 

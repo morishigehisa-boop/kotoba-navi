@@ -1,7 +1,10 @@
 // 紙の問題集の「間違い直し」プリント（縦書き・B5・1枚20問・答えは別紙）のHTMLを作る。
 // items: [{ id, before_text, target_text, after_text, answer }]
 const PER_PAGE = 20
+const PER_PAGE_H = 15 // 横書き（社会など）は1枚15問
 const PER_ROW = 10
+
+import { isHorizontalWorkbook } from './workbookApi'
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -33,6 +36,26 @@ body { margin: 0; font-family: "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP
 @media print { .noprint { display: none; } }
 `
 
+// 横書き（社会など）：1問1行。左に□と番号、真ん中に問題文、右に答えの欄
+const CSS_H = `
+.sheet.h { display: flex; flex-direction: column; }
+.hrow { flex: 1; display: flex; align-items: center; gap: 3mm; border-bottom: 0.3mm solid #999; padding: 0 1mm; }
+.hrow:last-child { border-bottom: none; }
+.hrow .cb { flex: none; }
+.hrow .no { flex: none; width: 7mm; margin: 0; text-align: right; }
+.hrow .text { writing-mode: horizontal-tb; height: auto; flex: 1; font-size: 11.5pt; line-height: 1.55; }
+.hrow .box { width: 46mm; height: 11mm; margin: 0; flex: none; border-width: 0 0 0.4mm 0; }
+.hrow .code { flex: none; margin: 0; }
+`
+
+function sheetH(items, offset) {
+  const rows = items.map((p, i) =>
+    `<div class="hrow"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
+    `<div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>` +
+    `<div class="box"></div><div class="code">P${p.id}</div></div>`)
+  return `<div class="sheet h">${rows.join('')}</div>`
+}
+
 function sheet(items, offset) {
   const rows = []
   for (let r = 0; r < 2; r += 1) {
@@ -49,29 +72,31 @@ function sheet(items, offset) {
 
 // part: 'all'＝問題＋答え／'questions'＝問題だけ／'answers'＝答え（保護者用）だけ
 export function buildPrintHtml(items, { title = '間違い直し', part = 'all' } = {}) {
+  const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
+  const per = horizontal ? PER_PAGE_H : PER_PAGE
   const sheets = []
-  if (part !== 'answers') for (let i = 0; i < items.length; i += PER_PAGE) sheets.push(sheet(items.slice(i, i + PER_PAGE), i))
+  if (part !== 'answers') for (let i = 0; i < items.length; i += per) sheets.push((horizontal ? sheetH : sheet)(items.slice(i, i + per), i))
   // 答え（保護者用・別紙）：4列
   const cols = 4
-  const per = Math.ceil(items.length / cols)
+  const perCol = Math.ceil(items.length / cols)
   const trs = []
-  for (let r = 0; r < per; r += 1) {
+  for (let r = 0; r < perCol; r += 1) {
     let tds = ''
     for (let c = 0; c < cols; c += 1) {
-      const idx = c * per + r
+      const idx = c * perCol + r
       const p = items[idx]
       tds += p ? `<td class="n">${idx + 1}</td><td class="a">${esc(p.answer)}</td>` : '<td></td><td></td>'
     }
     trs.push(`<tr>${tds}</tr>`)
   }
   const answers = `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
-  const qPages = Math.ceil(items.length / PER_PAGE)
+  const qPages = Math.ceil(items.length / per)
   const info = part === 'questions'
     ? { n: qPages, small: `問題 ${qPages}枚・${items.length}問・答えは付きません`, note: `全${qPages}枚が問題です。` }
     : part === 'answers'
       ? { n: 1, small: `答え（保護者用）1枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
       : { n: qPages + 1, small: `問題 ${qPages}枚 ＋ 答え（保護者用）1枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の1枚が答え（保護者用）です。` }
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}</style></head><body>` +
     `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + (part === 'questions' ? '' : answers) + PRINT_SCRIPT + '</body></html>'
 }
