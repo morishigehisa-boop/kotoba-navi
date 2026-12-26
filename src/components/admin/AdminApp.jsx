@@ -22,7 +22,8 @@ import './admin.css'
 const AREAS = [
   ['home', '🏠 ホーム（やること）'],
   ['kotoba', '📚 ことばナビ'],
-  ['workbook', '📘 紙の問題集']
+  ['workbook', '📘 漢字の問題集'],
+  ['social', '🌏 社会の問題集']
 ]
 const HOME_TABS = [
   ['calendar', '📅 予定カレンダー'],
@@ -51,7 +52,7 @@ function Tabs({ tabs, active, onChange }) {
 
 export default function AdminApp() {
   // 最後に開いた方（ホーム／ことばナビ）を覚えておく
-  const [area, setAreaState] = useState(() => (['home', 'workbook'].includes(loadString(STORAGE_KEYS.adminArea)) ? loadString(STORAGE_KEYS.adminArea) : 'kotoba'))
+  const [area, setAreaState] = useState(() => (['home', 'workbook', 'social'].includes(loadString(STORAGE_KEYS.adminArea)) ? loadString(STORAGE_KEYS.adminArea) : 'kotoba'))
   const setArea = (a) => { setAreaState(a); saveString(STORAGE_KEYS.adminArea, a) }
   const [homeTab, setHomeTab] = useState('calendar')
 
@@ -79,7 +80,8 @@ export default function AdminApp() {
         </>
       )}
       {area === 'kotoba' && <KotobaAdmin />}
-      {area === 'workbook' && <WorkbookAdmin />}
+      {area === 'workbook' && <WorkbookAdmin key="kanji" subject="漢字" />}
+      {area === 'social' && <WorkbookAdmin key="social" subject="社会" />}
     </div>
   )
 }

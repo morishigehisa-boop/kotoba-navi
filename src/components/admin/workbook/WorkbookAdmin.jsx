@@ -27,7 +27,8 @@ const sentence = (p, showAnswer) => (
 )
 
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
-export default function WorkbookAdmin() {
+export default function WorkbookAdmin({ subject = '漢字' }) {
+  const isKanji = subject === '漢字' // 漢字の問題集と社会などの問題集は画面を分ける。漢字マップ・漢字への結びつけは漢字側だけ
   const [tab, setTab] = useState('print')
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(false)
@@ -38,8 +39,9 @@ export default function WorkbookAdmin() {
 
   async function reload() {
     const [workbooks, problems, attempts, sessions, sessionItems, kanjiItems, links] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts(), fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchMapKanji(), fetchProblemKanjiLinks()])
-    setData({ workbooks, problems, attempts, sessions, sessionItems, kanjiItems, links })
-    setWorkbookId((cur) => cur ?? workbooks[0]?.id ?? null)
+    const mine = workbooks.filter((w) => (isKanji ? w.subject === '漢字' : w.subject !== '漢字'))
+    setData({ workbooks: mine, problems, attempts, sessions, sessionItems, kanjiItems, links })
+    setWorkbookId((cur) => (mine.some((w) => w.id === cur) ? cur : mine[0]?.id ?? null))
   }
   function load() {
     setLoadError(false)
@@ -67,7 +69,7 @@ export default function WorkbookAdmin() {
   if (loadError) return <ErrorView onRetry={load} />
   if (!data) return <LoadingView />
 
-  const shared = { workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
+  const shared = { isKanji, subject, workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
   const lessonRows = lesson === 'all' ? rows : rows.filter((r) => r.problem.lesson_no === Number(lesson))
 
   return (
@@ -83,7 +85,7 @@ export default function WorkbookAdmin() {
         </select>
       </div>
       <div className="tabs">
-        {TABS.map(([key, label]) => (
+        {TABS.filter(([key]) => isKanji || key !== 'map').map(([key, label]) => (
           <button key={key} className={`tab ${tab === key ? 'active' : ''}`} onClick={() => setTab(key)}>{label}</button>
         ))}
       </div>
@@ -104,7 +106,7 @@ function maxRound(rows) {
 }
 
 // 問題・成績一覧：問題文・答え・各回の○×・正解回数・間違い回数。絞り込みと修正
-function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
+function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [showAnswer, setShowAnswer] = useState(true)
@@ -177,7 +179,7 @@ function ListPanel({ lessonRows, safely, onChanged, confirm, notify }) {
           onClose={() => setEditing(null)}
           onSave={safely(async (patch) => {
             await updateWorkbookProblem(editing.id, patch)
-            if (patch.answer !== editing.answer) await linkProblemsToKanji([{ id: editing.id, answer: patch.answer }])
+            if (isKanji && patch.answer !== editing.answer) await linkProblemsToKanji([{ id: editing.id, answer: patch.answer }])
             setEditing(null)
             await onChanged(`${editing.no}番を直しました`)
           })}
@@ -476,7 +478,7 @@ function StatsPanel({ rows, lessons }) {
 }
 
 // 問題を追加：1行に1問。「問題文【書き取りの部分】つづき｜答え」の形で貼りつける
-function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged, notify, setLesson }) {
+function AddPanel({ isKanji, subject, workbooks, workbookId, lessons, problems, safely, onChanged, notify, setLesson }) {
   const [targetLesson, setTargetLesson] = useState(String((lessons[lessons.length - 1] || 0) + 1))
   const [text, setText] = useState('')
   const [newBook, setNewBook] = useState('')
@@ -491,14 +493,14 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
     // 回の中の番号は、すでにある最大番号の続きからふる
     const start = problems.filter((p) => p.lesson_no === lessonNo).reduce((m, p) => Math.max(m, p.no), 0)
     const added = await addWorkbookProblems(parsed.map((x, i) => ({ workbook_id: workbookId, lesson_no: lessonNo, no: start + i + 1, ...x.p })))
-    await linkProblemsToKanji(added) // 答えの漢字を、小4〜6の漢字へ自動で結びつける
+    if (isKanji) await linkProblemsToKanji(added) // 答えの漢字を、小4〜6の漢字へ自動で結びつける（漢字の問題集だけ）
     setText('')
     setLesson(String(lessonNo))
     await onChanged(`第${lessonNo}回に${parsed.length}問を登録しました`)
   })
   const createBook = safely(async () => {
     if (!newBook.trim()) return
-    await addWorkbook(newBook.trim())
+    await addWorkbook(newBook.trim(), subject)
     setNewBook('')
     await onChanged('問題集を作りました')
   })
@@ -513,15 +515,15 @@ function AddPanel({ workbooks, workbookId, lessons, problems, safely, onChanged,
           <span className="hint" style={{ margin: 0 }}>（{workbooks.find((w) => w.id === workbookId)?.name}）</span>
         </div>
         <textarea rows="10" style={{ width: '100%' }} value={text} onChange={(e) => setText(e.target.value)}
-          placeholder={'1行に1問。すでにある問題の続きの番号になります\n例：この帽子は昔から被っているので、【アイチャク】がある。｜愛着'} />
+          placeholder={isKanji ? '1行に1問。すでにある問題の続きの番号になります\n例：この帽子は昔から被っているので、【アイチャク】がある。｜愛着' : '1行に1問。空欄の部分を【 】で囲み、最後に｜と答え\n例：1956年に調印され、日本とソ連の国交が回復した宣言は【＿＿＿＿】である。｜日ソ共同宣言'} />
         <p className="hint">{parsed.length}行{bad.length > 0 && <b style={{ color: '#d33' }}>　形式が正しくない行：{bad.map((x) => `「${x.line.slice(0, 12)}…」`).join('')}</b>}</p>
         <button className="btn btn-primary" onClick={submit}>登録する</button>
-        <p className="hint">答えの漢字は、小4・5・6年の漢字へ自動で結びつきます（漢字マップの色が変わります）。新しい回の番号を入れると、1番から作ります。すでにある回なら、その続きに追加します。</p>
+        <p className="hint">{isKanji ? '答えの漢字は、小4・5・6年の漢字へ自動で結びつきます（漢字マップの色が変わります）。' : ''}新しい回の番号を入れると、1番から作ります。すでにある回なら、その続きに追加します。</p>
       </div>
       <div className="card">
         <h2>問題集を作る</h2>
         <div className="filters">
-          <input type="text" placeholder="例：漢字と言葉6年上" value={newBook} onChange={(e) => setNewBook(e.target.value)} />
+          <input type="text" placeholder={isKanji ? '例：漢字と言葉6年上' : '例：社会6年(仮)'} value={newBook} onChange={(e) => setNewBook(e.target.value)} />
           <button className="btn btn-secondary" onClick={createBook}>作る</button>
         </div>
       </div>
