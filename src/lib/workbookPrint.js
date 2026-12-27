@@ -208,6 +208,7 @@ const PRINT_SCRIPT = `<script>
       var n = to - from + (ans && to >= sheets.length ? 1 : 0);
       if (cnt && cnt.firstChild) cnt.firstChild.nodeValue = '印刷する枚数：合計 ' + n + '枚 ';
     };
+    sel.value = 'all'; // 初期表示は「すべて」
     sel.addEventListener('change', apply);
     document.getElementById('pbtn').parentNode.insertBefore(sel, document.getElementById('pbtn'));
     apply();
