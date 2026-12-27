@@ -5,3 +5,7 @@ alter table workbook_problems
   add column if not exists kind text not null default 'term',
   add column if not exists explanation text not null default '',
   add column if not exists explanation_source text not null default '';
+
+-- 区分（2026-12-27、本番に適用ずみ）：出題・集計の絞り込み用。''=区分なし（漢字はすべてこれ）
+-- basic=トレーニング＋基本問題 / practice=練習問題
+alter table workbook_problems add column if not exists section text not null default '';

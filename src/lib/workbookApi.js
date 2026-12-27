@@ -9,6 +9,8 @@ const WORKBOOK_ORDER = ['漢字と言葉6年上', '漢字と言葉6年上 小学
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
 // 問題の種類（workbook_problems.kind）。term=語句（既定。漢字もこれ）、choice=選択、order=並べ替え、essay=記述
 export const KIND_LABELS = { term: '語句', choice: '選択', order: '並べ替え', essay: '記述' }
+// 区分（workbook_problems.section）。社会など：basic=トレーニング＋基本問題、practice=練習問題、''=区分なし（漢字はすべてこれ）
+export const SECTION_LABELS = { basic: 'トレーニング＋基本問題', practice: '練習問題' }
 // 解説の出どころ（workbook_problems.explanation_source）。paper=紙の解説、ai=AIが補った説明
 export const EXPLANATION_SOURCES = { paper: '紙の解説', ai: 'AIが補った説明' }
 // 社会など、問題文を横書きで印刷する問題集（漢字以外）

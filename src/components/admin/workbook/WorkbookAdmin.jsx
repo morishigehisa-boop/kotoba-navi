@@ -4,7 +4,7 @@ import { useConfirm } from '../useConfirm'
 import { useToast } from '../useToast'
 import {
   fetchWorkbooks, fetchWorkbookProblems, fetchWorkbookAttempts, summarize,
-  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES,
+  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES, SECTION_LABELS,
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
 } from '../../../lib/workbookApi'
@@ -109,6 +109,7 @@ function maxRound(rows) {
 function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) {
   const [filter, setFilter] = useState('all')
   const [kindFilter, setKindFilter] = useState('all')
+  const [sectionFilter, setSectionFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [showAnswer, setShowAnswer] = useState(true)
   const [editing, setEditing] = useState(null)
@@ -116,6 +117,7 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
 
   const shown = lessonRows.filter(({ problem: p, last, wrong, graduated, attempts }) => {
     if (kindFilter !== 'all' && (p.kind || 'term') !== kindFilter) return false
+    if (sectionFilter !== 'all' && (p.section || '') !== sectionFilter) return false
     if (filter === 'lastWrong' && !(last && !last.is_correct)) return false
     if (filter === 'everWrong' && wrong === 0) return false
     if (filter === 'multiWrong' && wrong < 2) return false
@@ -139,6 +141,12 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
           <option value="mastered">最新が○</option>
         </select>
         {!isKanji && (
+          <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)}>
+            <option value="all">すべての区分</option>
+            {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        )}
+        {!isKanji && (
           <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
             <option value="all">すべての種類</option>
             {Object.entries(KIND_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -154,17 +162,18 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
         <table>
           <thead>
             <tr>
-              <th>回</th><th>No.</th>{!isKanji && <th>種類</th>}<th>問題</th><th>答え</th>
+              <th>回</th><th>No.</th>{!isKanji && <th>区分</th>}{!isKanji && <th>種類</th>}<th>問題</th><th>答え</th>
               {Array.from({ length: rounds }, (_, i) => <th key={i} style={{ fontSize: 14 }}>{i + 1}回目</th>)}
               <th style={{ fontSize: 14 }}>○</th><th style={{ fontSize: 14 }}>×</th><th style={{ fontSize: 14 }}>連続○</th><th></th>
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && <tr><td colSpan={9 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={10 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
             {shown.map(({ problem: p, attempts, correct, wrong, streak, graduated }) => (
               <tr key={p.id}>
                 <td>{p.lesson_no}</td>
                 <td>{p.no}</td>
+                {!isKanji && <td style={{ fontSize: 12 }}>{SECTION_LABELS[p.section] || '―'}</td>}
                 {!isKanji && <td><span className={`kind-badge kind-${p.kind || 'term'}`}>{KIND_LABELS[p.kind || 'term']}</span></td>}
                 <td>
                   {sentence(p, false)}
@@ -216,7 +225,7 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
 function EditModal({ problem, isKanji, onClose, onSave, onDelete, notify }) {
   const [form, setForm] = useState({
     before_text: problem.before_text, target_text: problem.target_text, after_text: problem.after_text, answer: problem.answer, note: problem.note || '',
-    kind: problem.kind || 'term', explanation: problem.explanation || '', explanation_source: problem.explanation_source || ''
+    section: problem.section || '', kind: problem.kind || 'term', explanation: problem.explanation || '', explanation_source: problem.explanation_source || ''
   })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   function submit() {
@@ -241,6 +250,13 @@ function EditModal({ problem, isKanji, onClose, onSave, onDelete, notify }) {
         {field('メモ', 'note')}
         {!isKanji && (
           <>
+            <div style={{ marginBottom: 10 }}>
+              <label className="f-label">区分（出題・集計の絞り込みに使います）</label>
+              <select value={form.section} onChange={set('section')} style={{ width: '100%' }}>
+                <option value="">区分なし</option>
+                {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </div>
             <div style={{ marginBottom: 10 }}>
               <label className="f-label">問題の種類（記述は練習用プリントに入りません）</label>
               <select value={form.kind} onChange={set('kind')} style={{ width: '100%' }}>
@@ -435,7 +451,20 @@ function Legend() {
   )
 }
 
-function StatsPanel({ rows, lessons }) {
+function StatsPanel({ rows: allRows, lessons, isKanji }) {
+  const [sec, setSec] = useState('all') // 区分（社会など）：all／basic／practice
+  const rows = sec === 'all' ? allRows : allRows.filter((r) => (r.problem.section || '') === sec)
+  // 区分ごとの内訳（絞り込みに関係なく、全体を並べて比べる）
+  const sectionKeys = isKanji ? [] : [...Object.keys(SECTION_LABELS), ...(allRows.some((r) => !r.problem.section) ? [''] : [])].filter((k) => allRows.some((r) => (r.problem.section || '') === k))
+  const sectionStats = sectionKeys.map((k) => {
+    const list = allRows.filter((r) => (r.problem.section || '') === k)
+    const rounds = Math.max(maxRound(list), 1)
+    const per = Array.from({ length: rounds }, (_, i) => {
+      const as = list.map((r) => r.attempts.find((a) => a.round === i + 1)).filter(Boolean)
+      return { round: i + 1, total: as.length, ok: as.filter((a) => a.is_correct).length }
+    })
+    return { k, label: SECTION_LABELS[k] || '区分なし', total: list.length, per, counts: statusCounts(list) }
+  })
   const lessonStats = lessons.map((n) => {
     const list = rows.filter((r) => r.problem.lesson_no === n)
     const rounds = Math.max(maxRound(list), 1)
@@ -451,6 +480,46 @@ function StatsPanel({ rows, lessons }) {
 
   return (
     <div>
+      {!isKanji && (
+        <div className="filters">
+          <select value={sec} onChange={(e) => setSec(e.target.value)}>
+            <option value="all">すべての区分</option>
+            {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <span className="hint" style={{ margin: 0 }}>下の「全体の進み具合」「回ごとの結果」「まだ間違っている問題」が、選んだ区分だけの集計になります</span>
+        </div>
+      )}
+      {sectionStats.length > 1 && (
+        <div className="card">
+          <h2>区分ごとの結果</h2>
+          <Legend />
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>区分</th><th>問題数</th><th style={{ minWidth: 180 }}>進み具合</th><th>各回の正解率</th><th>まだ×</th></tr></thead>
+              <tbody>
+                {sectionStats.map((s) => (
+                  <tr key={s.k}>
+                    <td>{s.label}</td><td>{s.total}</td>
+                    <td>
+                      <StackBar counts={s.counts} total={s.total} />
+                      <div style={{ fontSize: 12, color: '#667', marginTop: 2 }}>卒業 {s.counts.grad}／{s.total}（{s.total ? Math.round((s.counts.grad / s.total) * 100) : 0}%）</div>
+                    </td>
+                    <td>
+                      {s.per.map((p) => (
+                        <div key={p.round} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 12, width: 42 }}>{p.round}回目</span>
+                          <div style={{ flex: 1 }}><MiniBar ok={p.ok} total={p.total} /></div>
+                        </div>
+                      ))}
+                    </td>
+                    <td>{s.counts.ng}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
       <div className="card">
         <h2>全体の進み具合</h2>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
@@ -494,11 +563,12 @@ function StatsPanel({ rows, lessons }) {
         {weak.length === 0 ? <p className="hint">ありません。</p> : (
           <div className="table-scroll">
             <table>
-              <thead><tr><th>回</th><th>No.</th><th>問題</th><th>答え</th><th>×の回数</th></tr></thead>
+              <thead><tr><th>回</th><th>No.</th>{!isKanji && <th>区分</th>}<th>問題</th><th>答え</th><th>×の回数</th></tr></thead>
               <tbody>
                 {weak.map((r) => (
                   <tr key={r.problem.id}>
                     <td>{r.problem.lesson_no}</td><td>{r.problem.no}</td>
+                    {!isKanji && <td style={{ fontSize: 12 }}>{SECTION_LABELS[r.problem.section] || '―'}</td>}
                     <td>{sentence(r.problem, false)}</td>
                     <td style={{ fontSize: 18, fontWeight: 800 }}>{r.problem.answer}</td>
                     <td>{r.wrong}</td>
@@ -518,6 +588,8 @@ function AddPanel({ isKanji, subject, workbooks, workbookId, lessons, problems, 
   const [targetLesson, setTargetLesson] = useState(String((lessons[lessons.length - 1] || 0) + 1))
   const [text, setText] = useState('')
   const [newBook, setNewBook] = useState('')
+  const [addSection, setAddSection] = useState('') // 登録する問題の区分・種類（社会など。漢字では使わない）
+  const [addKind, setAddKind] = useState('term')
   const parsed = text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => ({ line: l, p: parseProblemLine(l) }))
   const bad = parsed.filter((x) => !x.p)
 
@@ -528,7 +600,7 @@ function AddPanel({ isKanji, subject, workbooks, workbookId, lessons, problems, 
     if (!Number.isInteger(lessonNo) || lessonNo < 1) { notify('回の番号を入れてください'); return }
     // 回の中の番号は、すでにある最大番号の続きからふる
     const start = problems.filter((p) => p.lesson_no === lessonNo).reduce((m, p) => Math.max(m, p.no), 0)
-    const added = await addWorkbookProblems(parsed.map((x, i) => ({ workbook_id: workbookId, lesson_no: lessonNo, no: start + i + 1, ...x.p })))
+    const added = await addWorkbookProblems(parsed.map((x, i) => ({ workbook_id: workbookId, lesson_no: lessonNo, no: start + i + 1, ...x.p, ...(isKanji ? {} : { section: addSection, kind: addKind }) })))
     if (isKanji) await linkProblemsToKanji(added) // 答えの漢字を、小4〜6の漢字へ自動で結びつける（漢字の問題集だけ）
     setText('')
     setLesson(String(lessonNo))
@@ -550,6 +622,20 @@ function AddPanel({ isKanji, subject, workbooks, workbookId, lessons, problems, 
           <input type="number" min="1" value={targetLesson} onChange={(e) => setTargetLesson(e.target.value)} style={{ width: 80 }} />
           <span className="hint" style={{ margin: 0 }}>（{workbooks.find((w) => w.id === workbookId)?.name}）</span>
         </div>
+        {!isKanji && (
+          <div className="filters">
+            <label className="f-label" style={{ margin: 0 }}>区分</label>
+            <select value={addSection} onChange={(e) => setAddSection(e.target.value)}>
+              <option value="">区分なし</option>
+              {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <label className="f-label" style={{ margin: 0 }}>種類</label>
+            <select value={addKind} onChange={(e) => setAddKind(e.target.value)}>
+              {Object.entries(KIND_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <span className="hint" style={{ margin: 0 }}>下の行すべてに付きます（あとから「直す」で1問ずつ変えられます）</span>
+          </div>
+        )}
         <textarea rows="10" style={{ width: '100%' }} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={isKanji ? '1行に1問。すでにある問題の続きの番号になります\n例：この帽子は昔から被っているので、【アイチャク】がある。｜愛着' : '1行に1問。空欄の部分を【 】で囲み、最後に｜と答え\n例：1956年に調印され、日本とソ連の国交が回復した宣言は【＿＿＿＿】である。｜日ソ共同宣言'} />
         <p className="hint">{parsed.length}行{bad.length > 0 && <b style={{ color: '#d33' }}>　形式が正しくない行：{bad.map((x) => `「${x.line.slice(0, 12)}…」`).join('')}</b>}</p>
@@ -639,16 +725,17 @@ function lessonLabelOf(sel) {
   return `第${parts.join('・')}回`
 }
 
-function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
+function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState([]) // 選んだ回の配列（空＝すべての回）
+  const [sectionSel, setSectionSel] = useState('all') // 区分（社会など）：all／basic／practice
   const [limit, setLimit] = useState('')
   const [shuffle, setShuffle] = useState(false)
   const [rv, setRv] = useState(loadReviewSettings)
   const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
   const [wrongSet, setWrongSet] = useState(null)
-  const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && matches(cond, r))
+  const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && (sectionSel === 'all' || (r.problem.section || '') === sectionSel) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
   const rowById = useMemo(() => new Map(allRows.map((r) => [r.problem.id, r])), [allRows])
   const mine = sessions.filter((s) => s.workbook_id === workbookId)
@@ -675,12 +762,12 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       list = limit ? a.slice(0, Number(limit)) : a
     }
     const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
-    const lessonLabel = lessonLabelOf(lessonSel)
+    const lessonLabel = lessonLabelOf(lessonSel) + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     const title = `${lessonLabel} ${condLabel} ${list.length}問${shuffle ? '（ランダム）' : ''}`
     try {
       await createWorkbookSession({
-        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel.length === 0 ? 'all' : lessonSel, limit: limit || null, shuffle },
+        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel.length === 0 ? 'all' : lessonSel, section: sectionSel === 'all' ? undefined : sectionSel, limit: limit || null, shuffle },
         problemIds: list.map((r) => r.problem.id)
       })
     } catch (e) {
@@ -699,7 +786,7 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
       const a = shuffled(candidates)
       list = limit ? a.slice(0, Number(limit)) : a
     }
-    const lessonLabel = lessonLabelOf(lessonSel)
+    const lessonLabel = lessonLabelOf(lessonSel) + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     openPracticeWindow(list.map((r) => r.problem), { title: `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問` })
   })
@@ -760,6 +847,12 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
               )
             })}
           </div>
+          {!isKanji && (
+            <select value={sectionSel} onChange={(e) => setSectionSel(e.target.value)}>
+              <option value="all">すべての区分</option>
+              {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          )}
           <select value={cond} onChange={(e) => setCond(e.target.value)}>
             {CONDITIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
