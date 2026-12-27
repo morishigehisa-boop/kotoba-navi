@@ -42,11 +42,11 @@ body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', '
 // 横書き（社会など）：1問1行。左に□と番号、真ん中に問題文、右に答えの欄
 const CSS_H = `
 .sheet.h { display: flex; flex-direction: column; }
-.hrow { flex: 1; display: flex; align-items: center; gap: 3mm; border-bottom: 0.3mm solid #999; padding: 0 1mm; }
+.hrow { flex: 1 1 auto; display: flex; align-items: center; gap: 3mm; border-bottom: 0.3mm solid #999; padding: 0 1mm; }
 .hrow:last-child { border-bottom: none; }
 .hrow .cb { flex: none; }
 .hrow .no { flex: none; width: 7mm; margin: 0; text-align: right; }
-.hrow .text { writing-mode: horizontal-tb; height: auto; flex: 1; font-size: 11.5pt; line-height: 1.55; }
+.hrow .text { writing-mode: horizontal-tb; height: auto; flex: 1; font-size: 11.5pt; line-height: 1.55; white-space: pre-line; }
 .hrow .box { width: 46mm; height: 11mm; margin: 0; flex: none; border-width: 0 0 0.4mm 0; }
 .hrow .code { flex: none; margin: 0; }
 .ans.h { padding: 0; }
@@ -63,12 +63,32 @@ const CSS_H = `
 .eline .n { color: #555; font-size: 9pt; width: 8mm; text-align: right; flex: none; }
 .hrow.essay { flex-wrap: wrap; align-content: center; flex: 1.7; }
 .hrow.essay .text { flex: 1 1 0; }
-.hrow.essay .box { width: 100%; height: 10mm; margin: 0 0 1mm 10mm; flex: none; }
+.hrow.essay .box { width: calc(100% - 12mm); height: 10mm; margin: 0 0 1mm 10mm; flex: none; }
 `
+
+// 1問の高さの見積もり(mm)。選択肢などで改行が多い問題は高くなる。1枚に入る問題数は、この高さの合計で決める
+const PAGE_H_MM = 236
+function rowHeightMm(p) {
+  const lines = String(p.before_text ?? '').concat('□', p.after_text ?? '').split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / 20)), 0)
+  return Math.max(13, lines * 6.4 + 3) + (p.kind === 'essay' ? 11 : 0)
+}
+function pagesH(items) {
+  const pages = []
+  let cur = []
+  let h = 0
+  items.forEach((p) => {
+    const rh = rowHeightMm(p)
+    if (cur.length && (h + rh > PAGE_H_MM || cur.length >= PER_PAGE_H)) { pages.push(cur); cur = []; h = 0 }
+    cur.push(p)
+    h += rh
+  })
+  if (cur.length) pages.push(cur)
+  return pages
+}
 
 function sheetH(items, offset) {
   const rows = items.map((p, i) =>
-    `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
+    `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}" style="min-height:${rowHeightMm(p).toFixed(1)}mm"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
     `<div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>` +
     `<div class="box"></div><div class="code">P${p.id}</div></div>`)
   return `<div class="sheet h">${rows.join('')}</div>`
@@ -93,7 +113,15 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
   const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
   const per = horizontal ? PER_PAGE_H : PER_PAGE
   const sheets = []
-  if (part !== 'answers') for (let i = 0; i < items.length; i += per) sheets.push((horizontal ? sheetH : sheet)(items.slice(i, i + per), i))
+  let qPagesN = Math.ceil(items.length / per)
+  if (horizontal) {
+    const pgs = pagesH(items)
+    qPagesN = pgs.length
+    let off = 0
+    if (part !== 'answers') pgs.forEach((pg) => { sheets.push(sheetH(pg, off)); off += pg.length })
+  } else if (part !== 'answers') {
+    for (let i = 0; i < items.length; i += per) sheets.push(sheet(items.slice(i, i + per), i))
+  }
   // 答え（保護者用・別紙）
   // 横書き（社会など）：上から下へ、いちばん下まで行ったら右の列の上へ。1枚に入りきる数（2列=2×28問、3列=3×28問）で列数を決め、あふれたら次の枚に続ける
   const answersH = () => {
@@ -134,7 +162,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     trs.push(`<tr>${tds}</tr>`)
   }
   const answers = horizontal ? answersH() : `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
-  const qPages = Math.ceil(items.length / per)
+  const qPages = qPagesN
   const aPages = horizontal ? Math.max(1, Math.ceil(items.filter((p) => p.kind !== 'essay').length / (3 * ANS_ROWS))) : 1
   const info = part === 'questions'
     ? { n: qPages, small: `問題 ${qPages}枚・${items.length}問・答えは付きません`, note: `全${qPages}枚が問題です。` }
@@ -332,7 +360,7 @@ body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', '
 .pi { break-inside: avoid; page-break-inside: avoid; padding: 3mm 0 3.5mm; border-bottom: 0.3mm solid #999; }
 .pi .line { display: flex; gap: 2.5mm; align-items: flex-start; }
 .pi .no { font: 10.5pt sans-serif; flex: none; width: 7mm; text-align: right; padding-top: 0.6mm; }
-.pi .text { flex: 1; font-size: 12.5pt; line-height: 1.6; }
+.pi .text { flex: 1; font-size: 12.5pt; line-height: 1.6; white-space: pre-line; }
 .pi .text b { font-size: 13.5pt; }
 .pi .code { font: 6pt sans-serif; color: #888; flex: none; padding-top: 1.5mm; }
 .rows { margin: 2mm 0 0 9.5mm; display: flex; flex-direction: column; gap: 1.8mm; }

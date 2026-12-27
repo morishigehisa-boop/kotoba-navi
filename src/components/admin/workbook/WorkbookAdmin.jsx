@@ -23,7 +23,7 @@ const TABS = [
 
 const mark = (ok) => (ok === undefined || ok === null ? '―' : ok ? '○' : '×')
 const sentence = (p, showAnswer) => (
-  <>{p.before_text}<b>【{showAnswer ? p.answer : p.target_text}】</b>{p.after_text}</>
+  <span style={{ whiteSpace: 'pre-wrap' }}>{p.before_text}<b>【{showAnswer ? p.answer : p.target_text}】</b>{p.after_text}</span>
 )
 
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
@@ -233,19 +233,21 @@ function EditModal({ problem, isKanji, onClose, onSave, onDelete, notify }) {
     const explanation = form.explanation.trim()
     onSave({ ...form, target_text: form.target_text.trim(), answer: form.answer.trim(), explanation, explanation_source: explanation ? (form.explanation_source || 'paper') : '' })
   }
-  const field = (label, key) => (
+  const field = (label, key, multi = false) => (
     <div style={{ marginBottom: 10 }}>
       <label className="f-label">{label}</label>
-      <input type="text" value={form[key]} onChange={set(key)} style={{ width: '100%' }} />
+      {multi
+        ? <textarea rows="4" value={form[key]} onChange={set(key)} style={{ width: '100%', minHeight: 70, fontFamily: 'inherit', fontSize: 14 }} />
+        : <input type="text" value={form[key]} onChange={set(key)} style={{ width: '100%' }} />}
     </div>
   )
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
         <h2>{problem.lesson_no}回 {problem.no}番を直す</h2>
-        {field('問題文：前', 'before_text')}
+        {field('問題文：前（選択肢は1行ずつ改行）', 'before_text', !isKanji)}
         {field('書き取りにする部分（カタカナ・ひらがな）', 'target_text')}
-        {field('問題文：後', 'after_text')}
+        {field('問題文：後', 'after_text', false)}
         {field('答え（漢字）', 'answer')}
         {field('メモ', 'note')}
         {!isKanji && (
@@ -273,7 +275,7 @@ function EditModal({ problem, isKanji, onClose, onSave, onDelete, notify }) {
           </>
         )}
         <div className="card" style={{ background: '#FAF9F5', marginTop: 8 }}>
-          <div className="hint" style={{ margin: 0 }}>{form.before_text}<b>【{form.target_text}】</b>{form.after_text} → <b>{form.answer}</b></div>
+          <div className="hint" style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{form.before_text}<b>【{form.target_text}】</b>{form.after_text} → <b>{form.answer}</b></div>
         </div>
         <div className="modal-actions">
           <button className="btn btn-secondary" onClick={onDelete} style={{ marginRight: 'auto' }}>削除</button>

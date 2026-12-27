@@ -106,7 +106,7 @@ export function WorkbookSolve({ session, onExit }) {
       <StudyHeader done={idx} total={total} onQuit={onExit} />
       <div className="card">
         <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}　{idx + 1}／{total}</div>
-        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0' }}>
+        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0', whiteSpace: 'pre-wrap' }}>
           {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
         </div>
         {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
