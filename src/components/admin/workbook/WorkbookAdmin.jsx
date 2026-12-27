@@ -4,7 +4,7 @@ import { useConfirm } from '../useConfirm'
 import { useToast } from '../useToast'
 import {
   fetchWorkbooks, fetchWorkbookProblems, fetchWorkbookAttempts, summarize,
-  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook,
+  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES,
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
 } from '../../../lib/workbookApi'
@@ -108,12 +108,14 @@ function maxRound(rows) {
 // 問題・成績一覧：問題文・答え・各回の○×・正解回数・間違い回数。絞り込みと修正
 function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) {
   const [filter, setFilter] = useState('all')
+  const [kindFilter, setKindFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [showAnswer, setShowAnswer] = useState(true)
   const [editing, setEditing] = useState(null)
   const rounds = Math.max(maxRound(lessonRows), 1)
 
   const shown = lessonRows.filter(({ problem: p, last, wrong, graduated, attempts }) => {
+    if (kindFilter !== 'all' && (p.kind || 'term') !== kindFilter) return false
     if (filter === 'lastWrong' && !(last && !last.is_correct)) return false
     if (filter === 'everWrong' && wrong === 0) return false
     if (filter === 'multiWrong' && wrong < 2) return false
@@ -136,6 +138,12 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
           <option value="graduated">卒業ずみ（連続○が3回以上）</option>
           <option value="mastered">最新が○</option>
         </select>
+        {!isKanji && (
+          <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value)}>
+            <option value="all">すべての種類</option>
+            {Object.entries(KIND_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        )}
         <input type="text" placeholder="問題文・答えで検索" value={search} onChange={(e) => setSearch(e.target.value)} />
         <label className="hint" style={{ margin: 0 }}>
           <input type="checkbox" checked={showAnswer} onChange={(e) => setShowAnswer(e.target.checked)} /> 答えを表示
@@ -146,18 +154,26 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
         <table>
           <thead>
             <tr>
-              <th>回</th><th>No.</th><th>問題</th><th>答え</th>
+              <th>回</th><th>No.</th>{!isKanji && <th>種類</th>}<th>問題</th><th>答え</th>
               {Array.from({ length: rounds }, (_, i) => <th key={i} style={{ fontSize: 14 }}>{i + 1}回目</th>)}
               <th style={{ fontSize: 14 }}>○</th><th style={{ fontSize: 14 }}>×</th><th style={{ fontSize: 14 }}>連続○</th><th></th>
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && <tr><td colSpan={8 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={9 + rounds} className="empty">🔍 該当する問題がありません</td></tr>}
             {shown.map(({ problem: p, attempts, correct, wrong, streak, graduated }) => (
               <tr key={p.id}>
                 <td>{p.lesson_no}</td>
                 <td>{p.no}</td>
-                <td>{sentence(p, false)}</td>
+                {!isKanji && <td><span className={`kind-badge kind-${p.kind || 'term'}`}>{KIND_LABELS[p.kind || 'term']}</span></td>}
+                <td>
+                  {sentence(p, false)}
+                  {showAnswer && p.explanation && (
+                    <div className="hint" style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>
+                      💡 {p.explanation_source === 'ai' && <b style={{ color: '#c2410c' }}>[AIが補った説明] </b>}{p.explanation}
+                    </div>
+                  )}
+                </td>
                 <td style={{ fontSize: 18, fontWeight: 800 }}>{showAnswer ? p.answer : '？'}</td>
                 {Array.from({ length: rounds }, (_, i) => {
                   const a = attempts.find((x) => x.round === i + 1)
@@ -176,6 +192,7 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
       {editing && (
         <EditModal
           problem={editing}
+          isKanji={isKanji}
           onClose={() => setEditing(null)}
           onSave={safely(async (patch) => {
             await updateWorkbookProblem(editing.id, patch)
@@ -196,14 +213,16 @@ function ListPanel({ isKanji, lessonRows, safely, onChanged, confirm, notify }) 
   )
 }
 
-function EditModal({ problem, onClose, onSave, onDelete, notify }) {
+function EditModal({ problem, isKanji, onClose, onSave, onDelete, notify }) {
   const [form, setForm] = useState({
-    before_text: problem.before_text, target_text: problem.target_text, after_text: problem.after_text, answer: problem.answer, note: problem.note || ''
+    before_text: problem.before_text, target_text: problem.target_text, after_text: problem.after_text, answer: problem.answer, note: problem.note || '',
+    kind: problem.kind || 'term', explanation: problem.explanation || '', explanation_source: problem.explanation_source || ''
   })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   function submit() {
     if (!form.target_text.trim() || !form.answer.trim()) { notify('書き取りにする部分と答えを入れてください'); return }
-    onSave({ ...form, target_text: form.target_text.trim(), answer: form.answer.trim() })
+    const explanation = form.explanation.trim()
+    onSave({ ...form, target_text: form.target_text.trim(), answer: form.answer.trim(), explanation, explanation_source: explanation ? (form.explanation_source || 'paper') : '' })
   }
   const field = (label, key) => (
     <div style={{ marginBottom: 10 }}>
@@ -220,6 +239,23 @@ function EditModal({ problem, onClose, onSave, onDelete, notify }) {
         {field('問題文：後', 'after_text')}
         {field('答え（漢字）', 'answer')}
         {field('メモ', 'note')}
+        {!isKanji && (
+          <>
+            <div style={{ marginBottom: 10 }}>
+              <label className="f-label">問題の種類（記述は練習用プリントに入りません）</label>
+              <select value={form.kind} onChange={set('kind')} style={{ width: '100%' }}>
+                {Object.entries(KIND_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </div>
+            <div style={{ marginBottom: 10 }}>
+              <label className="f-label">解説（答えを見たあとに子どもアプリで表示されます）</label>
+              <textarea rows="4" value={form.explanation} onChange={set('explanation')} style={{ width: '100%', minHeight: 70, fontFamily: 'inherit', fontSize: 14 }} />
+              <select value={form.explanation_source || 'paper'} onChange={set('explanation_source')} style={{ width: '100%', marginTop: 4 }}>
+                {Object.entries(EXPLANATION_SOURCES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </div>
+          </>
+        )}
         <div className="card" style={{ background: '#FAF9F5', marginTop: 8 }}>
           <div className="hint" style={{ margin: 0 }}>{form.before_text}<b>【{form.target_text}】</b>{form.after_text} → <b>{form.answer}</b></div>
         </div>
@@ -751,9 +787,9 @@ function PrintPanel({ workbookId, lessons, allRows, sessions, sessionItems, safe
           <button className="btn btn-primary" onClick={make('all')}>出題プリント印刷（問題＋答え・{picked.length}問{shuffle ? '・ランダム' : ''}）</button>{' '}
           <button className="btn btn-secondary" onClick={make('questions')}>問題だけ印刷</button>{' '}
           <button className="btn btn-secondary" onClick={make('answers')}>答えだけ印刷</button>{' '}
-          <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.length}問）</button>
+          <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.filter((r) => r.problem.kind !== 'essay').length}問）</button>
         </div>
-        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「出題中の問題集」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
+        <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「出題中の問題集」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、記述問題を除いて、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
       </div>
 
       <div className="card">

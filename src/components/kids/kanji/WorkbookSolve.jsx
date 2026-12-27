@@ -110,6 +110,12 @@ export function WorkbookSolve({ session, onExit }) {
           {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
         </div>
         {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
+        {revealed && p.explanation && (
+          <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF8E1', border: '1px solid #F2DFA0', fontSize: 16, lineHeight: 1.8, whiteSpace: 'pre-wrap', textAlign: 'left' }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: '#8a6d1a', marginBottom: 4 }}>💡 かいせつ{p.explanation_source === 'ai' ? '（AIがおぎなった説明）' : ''}</div>
+            {p.explanation}
+          </div>
+        )}
       </div>
       {!revealed ? (
         <button className="btn btn-reveal" onClick={() => setRevealed(true)}>タップして答えを見る</button>

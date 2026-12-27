@@ -7,6 +7,10 @@ import { fetchAllRows, run } from './db'
 // プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
 const WORKBOOK_ORDER = ['漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
+// 問題の種類（workbook_problems.kind）。term=語句（既定。漢字もこれ）、choice=選択、order=並べ替え、essay=記述
+export const KIND_LABELS = { term: '語句', choice: '選択', order: '並べ替え', essay: '記述' }
+// 解説の出どころ（workbook_problems.explanation_source）。paper=紙の解説、ai=AIが補った説明
+export const EXPLANATION_SOURCES = { paper: '紙の解説', ai: 'AIが補った説明' }
 // 社会など、問題文を横書きで印刷する問題集（漢字以外）
 const horizontalIds = new Set()
 export const isHorizontalWorkbook = (id) => horizontalIds.has(id)

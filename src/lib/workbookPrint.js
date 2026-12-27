@@ -57,11 +57,18 @@ const CSS_H = `
 .ah { display: flex; align-items: center; gap: 2mm; border-bottom: 0.2mm solid #bbb; white-space: nowrap; overflow: hidden; }
 .ah .n { color: #555; font-size: 9pt; width: 8mm; text-align: right; flex: none; }
 .ah .a { font-weight: 700; }
+.essays { margin-top: 5mm; }
+.essays h3 { font-size: 11pt; margin: 0 0 2mm; }
+.eline { display: flex; gap: 2mm; font-size: 10.5pt; line-height: 1.5; border-bottom: 0.2mm solid #bbb; padding: 1mm 0; }
+.eline .n { color: #555; font-size: 9pt; width: 8mm; text-align: right; flex: none; }
+.hrow.essay { flex-wrap: wrap; align-content: center; flex: 1.7; }
+.hrow.essay .text { flex: 1 1 0; }
+.hrow.essay .box { width: 100%; height: 10mm; margin: 0 0 1mm 10mm; flex: none; }
 `
 
 function sheetH(items, offset) {
   const rows = items.map((p, i) =>
-    `<div class="hrow"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
+    `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
     `<div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>` +
     `<div class="box"></div><div class="code">P${p.id}</div></div>`)
   return `<div class="sheet h">${rows.join('')}</div>`
@@ -91,17 +98,25 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
   // 横書き（社会など）：上から下へ、いちばん下まで行ったら右の列の上へ。1枚に入りきる数（2列=2×28問、3列=3×28問）で列数を決め、あふれたら次の枚に続ける
   const answersH = () => {
     const R = ANS_ROWS
+    // 記述問題の答えは長いので、表には入れず、最後にまとめて書く
+    const main = items.map((p, idx) => ({ p, n: idx + 1 })).filter((x) => x.p.kind !== 'essay')
+    const essays = items.map((p, idx) => ({ p, n: idx + 1 })).filter((x) => x.p.kind === 'essay')
     const pages = []
-    for (let i = 0; i < items.length; i += 3 * R) {
-      const chunk = items.slice(i, i + 3 * R)
+    const total = Math.max(1, Math.ceil(main.length / (3 * R)))
+    for (let pg = 0; pg < total; pg += 1) {
+      const chunk = main.slice(pg * 3 * R, (pg + 1) * 3 * R)
       const cols = chunk.length <= 2 * R ? 2 : 3
       const rowsN = chunk.length <= 2 * R ? Math.max(1, Math.ceil(chunk.length / 2)) : R
-      const maxLen = Math.max(1, ...chunk.map((p) => Array.from(String(p.answer ?? '')).length))
+      const maxLen = Math.max(1, ...chunk.map((x) => Array.from(String(x.p.answer ?? '')).length))
       const inner = 170 / cols - 13 // 答えを入れられる幅(mm)
       const pt = Math.max(8, Math.min(13, Math.floor((inner / maxLen / 0.3528) * 0.96 * 10) / 10))
-      const cells = chunk.map((p, k) => `<div class="ah"><span class="n">${i + k + 1}</span><span class="a" style="font-size:${pt}pt">${esc(p.answer)}</span></div>`).join('')
-      pages.push(`<div class="ans-page"><h2>こたえ（保護者用）${items.length > 3 * R ? `　${i + 1}〜${i + chunk.length}` : ''}</h2>` +
-        `<div class="agrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rowsN},${ANS_ROW_MM}mm)">${cells}</div></div>`)
+      const cells = chunk.map((x) => `<div class="ah"><span class="n">${x.n}</span><span class="a" style="font-size:${pt}pt">${esc(x.p.answer)}</span></div>`).join('')
+      const last = pg === total - 1
+      const essayHtml = last && essays.length
+        ? `<div class="essays"><h3>記述問題の答え</h3>${essays.map((x) => `<div class="eline"><span class="n">${x.n}</span><span>${esc(x.p.answer)}</span></div>`).join('')}</div>`
+        : ''
+      pages.push(`<div class="ans-page"><h2>こたえ（保護者用）${total > 1 ? `　${pg + 1}／${total}` : ''}</h2>` +
+        `<div class="agrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rowsN},${ANS_ROW_MM}mm)">${cells}</div>${essayHtml}</div>`)
     }
     return `<div class="ans h">${pages.join('')}</div>`
   }
@@ -120,7 +135,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
   }
   const answers = horizontal ? answersH() : `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
   const qPages = Math.ceil(items.length / per)
-  const aPages = horizontal ? Math.ceil(items.length / (3 * ANS_ROWS)) : 1
+  const aPages = horizontal ? Math.max(1, Math.ceil(items.filter((p) => p.kind !== 'essay').length / (3 * ANS_ROWS))) : 1
   const info = part === 'questions'
     ? { n: qPages, small: `問題 ${qPages}枚・${items.length}問・答えは付きません`, note: `全${qPages}枚が問題です。` }
     : part === 'answers'
@@ -264,7 +279,8 @@ export function rubyAnswer(answer, target) {
   return `<ruby>${esc(base)}<rt>${esc(yomi)}</rt></ruby>`
 }
 
-export function buildPracticeHtml(items, { title = '練習用プリント' } = {}) {
+export function buildPracticeHtml(allItems, { title = '練習用プリント' } = {}) {
+  const items = allItems.filter((p) => p.kind !== 'essay') // 記述問題は練習用プリントに入れない
   // 1問ぶんの部品。3文字以下の答えは「縦に3回×横に2列」（幅が小さい）、4文字以上は「横3列×縦2段」（幅が広い）
   const cellOf = (p, n) => {
     const len = Math.max(1, Array.from(String(p.answer ?? '')).length)
@@ -331,7 +347,8 @@ body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', '
 // 先頭の【語群…】【下線の語が…】などの案内は、答えを埋めた文には要らないので外す
 const stripLead = (t) => String(t ?? '').replace(/^【[^】]*】/, '')
 
-export function buildPracticeHtmlH(items, { title = '練習用プリント' } = {}) {
+export function buildPracticeHtmlH(allItems, { title = '練習用プリント' } = {}) {
+  const items = allItems.filter((p) => p.kind !== 'essay') // 記述問題は練習用プリントに入れない
   const WIDTH = 160.5 // マス目に使える幅(mm)
   const cells = items.map((p, i) => {
     // 答えが○（下線の語が正しい問題）のときは、もとの語を答えとして埋める
@@ -355,6 +372,7 @@ export function buildPracticeHtmlH(items, { title = '練習用プリント' } = 
 }
 
 export function openPracticeWindow(items, options) {
+  if (!items.some((p) => p.kind !== 'essay')) throw new Error('練習用プリントにできる問題がありません（記述問題は練習用プリントに入りません）')
   const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
   showHtml((horizontal ? buildPracticeHtmlH : buildPracticeHtml)(items, options), options?.title)
 }
