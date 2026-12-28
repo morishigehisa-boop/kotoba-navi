@@ -16,10 +16,14 @@ export const EXPLANATION_SOURCES = { paper: '紙の解説', ai: 'AIが補った�
 // 社会など、問題文を横書きで印刷する問題集（漢字以外）
 const horizontalIds = new Set()
 export const isHorizontalWorkbook = (id) => horizontalIds.has(id)
+// 理科は短い問答が多いので、印刷の文字を小さくして1枚の問題数を増やす（理科だけの設定）
+const scienceIds = new Set()
+export const isScienceWorkbook = (id) => scienceIds.has(id)
 export const fetchWorkbooks = async () => {
   const rows = await run(supabase.from('workbooks').select('*').order('id', { ascending: true }))
   horizontalIds.clear()
-  rows.forEach((w) => { if (w.subject && w.subject !== '漢字') horizontalIds.add(w.id) })
+  scienceIds.clear()
+  rows.forEach((w) => { if (w.subject && w.subject !== '漢字') horizontalIds.add(w.id); if (w.subject === '理科') scienceIds.add(w.id) })
   return [...rows].sort((a, b) => workbookRank(a) - workbookRank(b) || a.id - b.id)
 }
 

@@ -4,9 +4,10 @@ const PER_PAGE = 20
 const ANS_ROWS = 28 // 横書きの答えの別紙：1列に並べる行数
 const ANS_ROW_MM = 7.5
 const PER_PAGE_H = 15 // 横書き（社会など）は1枚15問
+const PER_PAGE_SCI = 40 // 理科は文字を小さくして、高さが許す限り詰める（上限）
 const PER_ROW = 10
 
-import { isHorizontalWorkbook } from './workbookApi'
+import { isHorizontalWorkbook, isScienceWorkbook } from './workbookApi'
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -66,19 +67,29 @@ const CSS_H = `
 .hrow.essay .box { width: calc(100% - 12mm); height: 10mm; margin: 0 0 1mm 10mm; flex: none; }
 `
 
+// 理科だけ：文字を小さくして1枚の問題数を増やす
+const CSS_SCI = `
+.sheet.h.sci .hrow { gap: 2.5mm; }
+.sheet.h.sci .hrow .text { font-size: 9.5pt; line-height: 1.4; }
+.sheet.h.sci .hrow .no { font-size: 9pt; width: 6mm; }
+.sheet.h.sci .hrow .cb { width: 3.4mm; height: 3.4mm; }
+.sheet.h.sci .hrow .box { width: 40mm; height: 7mm; }
+`
+
 // 1問の高さの見積もり(mm)。選択肢などで改行が多い問題は高くなる。1枚に入る問題数は、この高さの合計で決める
 const PAGE_H_MM = 236
-function rowHeightMm(p) {
-  const lines = String(p.before_text ?? '').concat('□', p.after_text ?? '').split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / 20)), 0)
+function rowHeightMm(p, sci = false) {
+  const lines = String(p.before_text ?? '').concat('□', p.after_text ?? '').split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / (sci ? 27 : 20))), 0)
+  if (sci) return Math.max(8.6, lines * 5 + 2.6) + (p.kind === 'essay' ? 9 : 0)
   return Math.max(13, lines * 6.4 + 3) + (p.kind === 'essay' ? 11 : 0)
 }
-function pagesH(items) {
+function pagesH(items, sci = false) {
   const pages = []
   let cur = []
   let h = 0
   items.forEach((p) => {
-    const rh = rowHeightMm(p)
-    if (cur.length && (h + rh > PAGE_H_MM || cur.length >= PER_PAGE_H)) { pages.push(cur); cur = []; h = 0 }
+    const rh = rowHeightMm(p, sci)
+    if (cur.length && (h + rh > PAGE_H_MM || cur.length >= (sci ? PER_PAGE_SCI : PER_PAGE_H))) { pages.push(cur); cur = []; h = 0 }
     cur.push(p)
     h += rh
   })
@@ -86,12 +97,12 @@ function pagesH(items) {
   return pages
 }
 
-function sheetH(items, offset) {
+function sheetH(items, offset, sci = false) {
   const rows = items.map((p, i) =>
-    `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}" style="min-height:${rowHeightMm(p).toFixed(1)}mm"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
+    `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}" style="min-height:${rowHeightMm(p, sci).toFixed(1)}mm"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
     `<div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>` +
     `<div class="box"></div><div class="code">P${p.id}</div></div>`)
-  return `<div class="sheet h">${rows.join('')}</div>`
+  return `<div class="sheet h${sci ? ' sci' : ''}">${rows.join('')}</div>`
 }
 
 function sheet(items, offset) {
@@ -111,14 +122,15 @@ function sheet(items, offset) {
 // part: 'all'＝問題＋答え／'questions'＝問題だけ／'answers'＝答え（保護者用）だけ
 export function buildPrintHtml(items, { title = '間違い直し', part = 'all' } = {}) {
   const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
+  const sci = horizontal && isScienceWorkbook(items[0].workbook_id)
   const per = horizontal ? PER_PAGE_H : PER_PAGE
   const sheets = []
   let qPagesN = Math.ceil(items.length / per)
   if (horizontal) {
-    const pgs = pagesH(items)
+    const pgs = pagesH(items, sci)
     qPagesN = pgs.length
     let off = 0
-    if (part !== 'answers') pgs.forEach((pg) => { sheets.push(sheetH(pg, off)); off += pg.length })
+    if (part !== 'answers') pgs.forEach((pg) => { sheets.push(sheetH(pg, off, sci)); off += pg.length })
   } else if (part !== 'answers') {
     for (let i = 0; i < items.length; i += per) sheets.push(sheet(items.slice(i, i + per), i))
   }
@@ -169,7 +181,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     : part === 'answers'
       ? { n: aPages, small: `答え（保護者用）${aPages}枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
       : { n: qPages + aPages, small: `問題 ${qPages}枚 ＋ 答え（保護者用）${aPages}枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の${aPages}枚が答え（保護者用）です。` }
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}${sci ? CSS_SCI : ''}</style></head><body>` +
     `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + (part === 'questions' ? '' : answers) + PRINT_SCRIPT + '</body></html>'
 }
@@ -376,7 +388,17 @@ body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', '
 // 先頭の【語群…】【下線の語が…】などの案内は、答えを埋めた文には要らないので外す
 const stripLead = (t) => String(t ?? '').replace(/^【[^】]*】/, '')
 
+// 理科だけ：文字とマスを小さくして1枚の問題数を増やす
+const PRACTICE_SCI_CSS = `
+.pi { padding: 1.8mm 0 2.2mm; }
+.pi .text { font-size: 10pt; line-height: 1.5; }
+.pi .text b { font-size: 11pt; }
+.pi .no { font-size: 9pt; }
+.rows { margin: 1.2mm 0 0 9.5mm; gap: 1mm; }
+`
+
 export function buildPracticeHtmlH(allItems, { title = '練習用プリント' } = {}) {
+  const sci = allItems.length > 0 && isScienceWorkbook(allItems[0].workbook_id)
   const items = allItems.filter((p) => p.kind !== 'essay') // 記述問題は練習用プリントに入れない
   const WIDTH = 160.5 // マス目に使える幅(mm)
   const cells = items.map((p, i) => {
@@ -384,7 +406,7 @@ export function buildPracticeHtmlH(allItems, { title = '練習用プリント' }
     const word = String(p.answer).trim() === '○' ? p.target_text : p.answer
     const chars = Array.from(String(word ?? '').replace(/\s/g, ''))
     const len = Math.max(1, chars.length)
-    const size = len <= 6 ? 10 : len <= 12 ? 9 : 8 // 1マスの大きさ(mm)
+    const size = sci ? (len <= 6 ? 7.5 : len <= 12 ? 6.5 : 6) : (len <= 6 ? 10 : len <= 12 ? 9 : 8) // 1マスの大きさ(mm)
     const perRow = Math.max(1, Math.floor((WIDTH + 5) / (len * size + 5))) // 1行に並べる回数
     const reps = Math.min(4, perRow)
     const rowsN = Math.ceil(4 / reps)
@@ -395,7 +417,7 @@ export function buildPracticeHtmlH(allItems, { title = '練習用プリント' }
       `<div class="text">${esc(stripLead(p.before_text))}<b>【${esc(word)}】</b>${esc(p.after_text)}</div>` +
       `<div class="code">P${p.id}</div></div><div class="rows">${rows}</div></div>`
   })
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}${sci ? PRACTICE_SCI_CSS : ''}</style></head><body>` +
     `<div class="noprint"><div class="count">練習用プリント：${items.length}問 <small>（B5・答えの別紙はありません）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>【　】の答えを見ながら、下のマスに4回ずつ書いて練習します。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     `<div class="pages">${cells.join('')}</div>` + PRINT_SCRIPT + '</body></html>'
 }
