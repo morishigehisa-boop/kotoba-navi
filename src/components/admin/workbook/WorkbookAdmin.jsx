@@ -728,17 +728,35 @@ function lessonLabelOf(sel) {
   return `第${parts.join('・')}回`
 }
 
+// 「01〜15, 21-35, 40」のような問題番号の指定を、[[1,15],[21,35],[40,40]] にする（全角数字・〜～~-－ー・、，空白に対応）。読めない部分があれば bad に入れる
+function parseNoRanges(text) {
+  const t = String(text || '').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).trim()
+  const ranges = []
+  const bad = []
+  if (!t) return { ranges, bad }
+  t.split(/[,、，\s]+/).filter(Boolean).forEach((part) => {
+    const m = part.match(/^(\d+)(?:[〜～~\-－ー−–]+(\d+))?$/)
+    if (!m) { bad.push(part); return }
+    const a = Number(m[1]); const b = m[2] ? Number(m[2]) : a
+    ranges.push([Math.min(a, b), Math.max(a, b)])
+  })
+  return { ranges, bad }
+}
+
 function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState([]) // 選んだ回の配列（空＝すべての回）
   const [sectionSel, setSectionSel] = useState('all') // 区分（社会など）：all／basic／practice
+  const [noText, setNoText] = useState('') // 問題番号の範囲（例：01〜15, 21〜35）。選んだ回ごとの番号。空＝すべて
   const [limit, setLimit] = useState('')
   const [shuffle, setShuffle] = useState(false)
   const [rv, setRv] = useState(loadReviewSettings)
   const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
   const [wrongSet, setWrongSet] = useState(null)
-  const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && (sectionSel === 'all' || (r.problem.section || '') === sectionSel) && matches(cond, r))
+  const noParsed = useMemo(() => parseNoRanges(noText), [noText])
+  const inNo = (n) => noParsed.ranges.length === 0 || noParsed.ranges.some(([a, b]) => n >= a && n <= b)
+  const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && inNo(r.problem.no) && (sectionSel === 'all' || (r.problem.section || '') === sectionSel) && matches(cond, r))
   const picked = limit ? candidates.slice(0, Number(limit)) : candidates
   const rowById = useMemo(() => new Map(allRows.map((r) => [r.problem.id, r])), [allRows])
   const mine = sessions.filter((s) => s.workbook_id === workbookId)
@@ -765,12 +783,12 @@ function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionIt
       list = limit ? a.slice(0, Number(limit)) : a
     }
     const win = openBlankWindow() // ポップアップとして止められないよう、保存の前に窓を開けておく
-    const lessonLabel = lessonLabelOf(lessonSel) + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
+    const lessonLabel = lessonLabelOf(lessonSel) + (noText.trim() ? ` No.${noText.trim()}` : '') + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     const title = `${lessonLabel} ${condLabel} ${list.length}問${shuffle ? '（ランダム）' : ''}`
     try {
       await createWorkbookSession({
-        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel.length === 0 ? 'all' : lessonSel, section: sectionSel === 'all' ? undefined : sectionSel, limit: limit || null, shuffle },
+        workbookId, title, kind: 'review', conditions: { condition: cond, lesson: lessonSel.length === 0 ? 'all' : lessonSel, numbers: noText.trim() || undefined, section: sectionSel === 'all' ? undefined : sectionSel, limit: limit || null, shuffle },
         problemIds: list.map((r) => r.problem.id)
       })
     } catch (e) {
@@ -789,7 +807,7 @@ function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionIt
       const a = shuffled(candidates)
       list = limit ? a.slice(0, Number(limit)) : a
     }
-    const lessonLabel = lessonLabelOf(lessonSel) + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
+    const lessonLabel = lessonLabelOf(lessonSel) + (noText.trim() ? ` No.${noText.trim()}` : '') + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
     openPracticeWindow(list.map((r) => r.problem), { title: `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問` })
   })
@@ -856,6 +874,8 @@ function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionIt
               {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           )}
+          <input type="text" placeholder="問題番号の範囲（例：01〜15, 21〜35）" value={noText} onChange={(e) => setNoText(e.target.value)} style={{ width: 250 }} />
+          {noParsed.bad.length > 0 && <span className="hint" style={{ margin: 0, color: '#d33' }}>読めない指定：{noParsed.bad.join('、')}</span>}
           <select value={cond} onChange={(e) => setCond(e.target.value)}>
             {CONDITIONS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
@@ -885,6 +905,7 @@ function PrintPanel({ isKanji, workbookId, lessons, allRows, sessions, sessionIt
           <button className="btn btn-secondary" onClick={make('answers')}>答えだけ印刷</button>{' '}
           <button className="btn btn-secondary" onClick={practice}>練習用プリント印刷（{picked.filter((r) => r.problem.kind !== 'essay').length}問）</button>
         </div>
+        <p className="hint">「問題番号の範囲」は、回ごとの番号で指定します（例：01〜15, 21〜35、全角も可）。上で回を選んでいれば選んだ回の中、「すべての回」なら全部の回の、その番号の問題だけが対象になります。作った出題は、下の「出題中の問題集」と子どもアプリに出ます。</p>
         <p className="hint">印刷用の画面が別のウィンドウで開きます（ポップアップを許可してください）。「ランダムな順番にする」をオンにすると、出題する問題をシャッフルします（その順番が出題に記録され、「もう一度印刷」や採点登録でも同じ順番になります）。1枚20問・縦書きで、「出題プリント印刷」は最後に答え（保護者用）が付きます。「問題だけ印刷」「答えだけ印刷」も出題を記録します（同じ出題で別々に刷り直したいときは、下の「出題中の問題集」の「問題だけ」「答えだけ」を使うと出題が増えません）。各問題の下の小さな「P数字」は問題コードです。「練習用プリント印刷」は、記述問題を除いて、同じ対象の問題を、答えを入れた正しい文章（答えは太字）と、答えを6回書く箱で、B5・縦書き・1枚あたり最大8問（箱は12mm角。答えが4文字以上の問題は横幅をとるので、混ざると1段の問題数が減ります）で印刷します（出題の記録や採点は作りません）。</p>
       </div>
 
