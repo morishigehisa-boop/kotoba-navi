@@ -23,7 +23,8 @@ const AREAS = [
   ['home', '🏠 ホーム（やること）'],
   ['kotoba', '📚 ことばナビ'],
   ['workbook', '📘 漢字の問題集'],
-  ['social', '🌏 社会の問題集']
+  ['social', '🌏 社会の問題集'],
+  ['science', '🔬 理科の問題集']
 ]
 const HOME_TABS = [
   ['calendar', '📅 予定カレンダー'],
@@ -88,6 +89,7 @@ export default function AdminApp() {
       {area === 'kotoba' && <KotobaAdmin />}
       {area === 'workbook' && <WorkbookAdmin key="kanji" subject="漢字" />}
       {area === 'social' && <WorkbookAdmin key="social" subject="社会" />}
+      {area === 'science' && <WorkbookAdmin key="science" subject="理科" />}
     </div>
   )
 }

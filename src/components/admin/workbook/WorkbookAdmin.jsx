@@ -28,6 +28,7 @@ const sentence = (p, showAnswer) => (
 
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
 export default function WorkbookAdmin({ subject = '漢字' }) {
+  const isScience = subject === '理科' // 理科の問題集は社会とは別の画面（中身の作りは社会と同じ）
   const isKanji = subject === '漢字' // 漢字の問題集と社会などの問題集は画面を分ける。漢字マップ・漢字への結びつけは漢字側だけ
   const [tab, setTab] = useState('print')
   const [data, setData] = useState(null)
@@ -39,7 +40,7 @@ export default function WorkbookAdmin({ subject = '漢字' }) {
 
   async function reload() {
     const [workbooks, problems, attempts, sessions, sessionItems, kanjiItems, links] = await Promise.all([fetchWorkbooks(), fetchWorkbookProblems(), fetchWorkbookAttempts(), fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchMapKanji(), fetchProblemKanjiLinks()])
-    const mine = workbooks.filter((w) => (isKanji ? w.subject === '漢字' : w.subject !== '漢字'))
+    const mine = workbooks.filter((w) => (isKanji ? w.subject === '漢字' : isScience ? w.subject === '理科' : w.subject !== '漢字' && w.subject !== '理科'))
     setData({ workbooks: mine, problems, attempts, sessions, sessionItems, kanjiItems, links })
     setWorkbookId((cur) => (mine.some((w) => w.id === cur) ? cur : mine[0]?.id ?? null))
   }
@@ -647,7 +648,7 @@ function AddPanel({ isKanji, subject, workbooks, workbookId, lessons, problems, 
       <div className="card">
         <h2>問題集を作る</h2>
         <div className="filters">
-          <input type="text" placeholder={isKanji ? '例：漢字と言葉6年上' : '例：社会6年(仮)'} value={newBook} onChange={(e) => setNewBook(e.target.value)} />
+          <input type="text" placeholder={isKanji ? '例：漢字と言葉6年上' : subject === '理科' ? '例：理科の基本事項' : '例：社会6年(仮)'} value={newBook} onChange={(e) => setNewBook(e.target.value)} />
           <button className="btn btn-secondary" onClick={createBook}>作る</button>
         </div>
       </div>
