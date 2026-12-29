@@ -775,7 +775,7 @@ function parseNoRanges(text) {
   return { ranges, bad }
 }
 
-function PrintPanel({ isKanji, hasSection, workbookId, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
+function PrintPanel({ isKanji, hasSection, workbookId, workbooks, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState([]) // 選んだ回の配列（空＝すべての回）
   const [sectionSel, setSectionSel] = useState('all') // 区分（社会など）：all／basic／practice
@@ -794,15 +794,19 @@ function PrintPanel({ isKanji, hasSection, workbookId, lessons, allRows, session
   const mine = sessions.filter((s) => s.workbook_id === workbookId)
   const itemsOf = (sid) => sessionItems.filter((i) => i.session_id === sid).sort((a, b) => a.position - b.position)
 
+  // 各ページのヘッダ：問題集名・出題日・内容（出題中の問題集の一覧と同じ）
+  const wbName = workbooks.find((w) => w.id === workbookId)?.name || ''
+  const headerOf = (title, date) => `${wbName} ・ ${new Date(date || Date.now()).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ・ ${title}`
   const printSession = (sid, title, part = 'all') => {
     const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
-    openPrintWindow(probs, { title, part })
+    const s = mine.find((x) => x.id === sid)
+    openPrintWindow(probs, { title, part, header: headerOf(title, s?.created_at) })
   }
 
   // 出題中の問題集から練習用プリントを印刷（出題に入っている問題を、その順番で）
   const practiceSession = (sid, title) => {
     const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
-    openPracticeWindow(probs, { title: `練習用プリント ${title}` })
+    openPracticeWindow(probs, { title: `練習用プリント ${title}`, header: headerOf(`練習用 ${title}`, mine.find((x) => x.id === sid)?.created_at) })
   }
 
   const make = (part) => safely(async () => {
@@ -828,7 +832,7 @@ function PrintPanel({ isKanji, hasSection, workbookId, lessons, allRows, session
       throw e
     }
     await onChanged(`出題を作りました（${list.length}問）`)
-    openPrintWindow(list.map((r) => r.problem), { title, part }, win)
+    openPrintWindow(list.map((r) => r.problem), { title, part, header: headerOf(title) }, win)
   })
 
   // 練習用プリント：出題とは別に、同じ対象の問題を「答え入りの文＋6回書く箱」で印刷する（出題の記録・採点はなし）
@@ -841,7 +845,7 @@ function PrintPanel({ isKanji, hasSection, workbookId, lessons, allRows, session
     }
     const lessonLabel = lessonLabelOf(lessonSel) + (noText.trim() ? ` No.${noText.trim()}` : '') + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
     const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
-    openPracticeWindow(list.map((r) => r.problem), { title: `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問` })
+    { const t = `練習用プリント ${lessonLabel} ${condLabel} ${list.length}問`; openPracticeWindow(list.map((r) => r.problem), { title: t, header: headerOf(t) }) }
   })
 
   const makeReview = safely(async () => {
@@ -862,7 +866,7 @@ function PrintPanel({ isKanji, hasSection, workbookId, lessons, allRows, session
       throw e
     }
     await onChanged(`復習セットを作りました（${list.length}問）`)
-    openPrintWindow(list.map((r) => r.problem), { title }, win)
+    openPrintWindow(list.map((r) => r.problem), { title, header: headerOf(title) }, win)
   })
 
   const remove = safely(async (s) => {

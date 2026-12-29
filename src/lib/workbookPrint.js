@@ -9,6 +9,17 @@ const PER_ROW = 10
 
 import { isHorizontalWorkbook, isScienceWorkbook } from './workbookApi'
 
+// 各ページ上端の小さな1行ヘッダ（出題中の問題集の内容）。紙が混ざっても分かるように全ページに入れる
+const md = (d) => new Date(d || Date.now()).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+const headerBase = (o = {}) => o.header || `${md(o.date)} ${o.title || ''}`.trim()
+const hdr = (base, ans = false) => `<div class="phdr">${esc(base)}${ans ? '　【答え（保護者用）】' : ''}</div>`
+const HDR_CSS = `
+.phdr { font: 7pt sans-serif; color: #444; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 0.2mm solid #bbb; padding-bottom: 0.6mm; margin-bottom: 2mm; }
+.sheet { position: relative; padding-top: 3.5mm; }
+.sheet > .phdr { position: absolute; top: 0; left: 0; right: 0; margin: 0; }
+.hdrtable { width: 170mm; border-collapse: collapse; }
+.hdrtable thead td, .hdrtable tbody td { padding: 0; }
+`
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 const CSS = `
@@ -107,15 +118,15 @@ function pagesH(items, sci = false) {
   return pages
 }
 
-function sheetH(items, offset, sci = false) {
+function sheetH(items, offset, sci = false, h = '') {
   const rows = items.map((p, i) =>
     `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}" style="min-height:${rowHeightMm(p, sci).toFixed(1)}mm"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
     `<div class="tx"><div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>${imgsHtml(p)}</div>` +
     `<div class="box"></div><div class="code">P${p.id}</div></div>`)
-  return `<div class="sheet h${sci ? ' sci' : ''}">${rows.join('')}</div>`
+  return `<div class="sheet h${sci ? ' sci' : ''}">${h}${rows.join('')}</div>`
 }
 
-function sheet(items, offset) {
+function sheet(items, offset, h = '') {
   const rows = []
   for (let r = 0; r < 2; r += 1) {
     const cells = items.slice(r * PER_ROW, (r + 1) * PER_ROW).map((p, i) => {
@@ -126,11 +137,13 @@ function sheet(items, offset) {
     })
     rows.push(`<div class="row">${cells.join('')}</div>`)
   }
-  return `<div class="sheet">${rows.join('')}</div>`
+  return `<div class="sheet">${h}${rows.join('')}</div>`
 }
 
 // part: 'all'＝問題＋答え／'questions'＝問題だけ／'answers'＝答え（保護者用）だけ
-export function buildPrintHtml(items, { title = '間違い直し', part = 'all' } = {}) {
+export function buildPrintHtml(items, { title = '間違い直し', part = 'all', ...hopt } = {}) {
+  const hb = headerBase({ title, ...hopt })
+  const h = hdr(hb)
   const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
   const sci = horizontal && isScienceWorkbook(items[0].workbook_id)
   const per = horizontal ? PER_PAGE_H : PER_PAGE
@@ -140,9 +153,9 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     const pgs = pagesH(items, sci)
     qPagesN = pgs.length
     let off = 0
-    if (part !== 'answers') pgs.forEach((pg) => { sheets.push(sheetH(pg, off, sci)); off += pg.length })
+    if (part !== 'answers') pgs.forEach((pg) => { sheets.push(sheetH(pg, off, sci, h)); off += pg.length })
   } else if (part !== 'answers') {
-    for (let i = 0; i < items.length; i += per) sheets.push(sheet(items.slice(i, i + per), i))
+    for (let i = 0; i < items.length; i += per) sheets.push(sheet(items.slice(i, i + per), i, h))
   }
   // 答え（保護者用・別紙）
   // 横書き（社会など）：上から下へ、いちばん下まで行ったら右の列の上へ。1枚に入りきる数（2列=2×28問、3列=3×28問）で列数を決め、あふれたら次の枚に続ける
@@ -165,7 +178,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
       const essayHtml = last && essays.length
         ? `<div class="essays"><h3>記述問題の答え</h3>${essays.map((x) => `<div class="eline"><span class="n">${x.n}</span><span>${esc(x.p.answer)}</span></div>`).join('')}</div>`
         : ''
-      pages.push(`<div class="ans-page"><h2>こたえ（保護者用）${total > 1 ? `　${pg + 1}／${total}` : ''}</h2>` +
+      pages.push(`<div class="ans-page">${hdr(hb, true)}<h2>こたえ（保護者用）${total > 1 ? `　${pg + 1}／${total}` : ''}</h2>` +
         `<div class="agrid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rowsN},${ANS_ROW_MM}mm)">${cells}</div>${essayHtml}</div>`)
     }
     return `<div class="ans h">${pages.join('')}</div>`
@@ -183,7 +196,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     }
     trs.push(`<tr>${tds}</tr>`)
   }
-  const answers = horizontal ? answersH() : `<div class="ans"><h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
+  const answers = horizontal ? answersH() : `<div class="ans">${hdr(hb, true)}<h2>こたえ（保護者用）</h2><table>${trs.join('')}</table></div>`
   const qPages = qPagesN
   const aPages = horizontal ? Math.max(1, Math.ceil(items.filter((p) => p.kind !== 'essay').length / (3 * ANS_ROWS))) : 1
   const info = part === 'questions'
@@ -191,7 +204,7 @@ export function buildPrintHtml(items, { title = '間違い直し', part = 'all' 
     : part === 'answers'
       ? { n: aPages, small: `答え（保護者用）${aPages}枚・${items.length}問・問題は付きません`, note: '答え（保護者用）だけのプリントです。' }
       : { n: qPages + aPages, small: `問題 ${qPages}枚 ＋ 答え（保護者用）${aPages}枚・${items.length}問`, note: `1〜${qPages}枚目が問題、最後の${aPages}枚が答え（保護者用）です。` }
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}${sci ? CSS_SCI : ''}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}${horizontal ? CSS_H : ''}${sci ? CSS_SCI : ''}${HDR_CSS}</style></head><body>` +
     `<div class="noprint"><div class="count">印刷する枚数：合計 ${info.n}枚 <small>（${info.small}）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>${info.note}印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + (part === 'questions' ? '' : answers) + PRINT_SCRIPT + '</body></html>'
 }
@@ -330,7 +343,8 @@ export function rubyAnswer(answer, target) {
   return `<ruby>${esc(base)}<rt>${esc(yomi)}</rt></ruby>`
 }
 
-export function buildPracticeHtml(allItems, { title = '練習用プリント' } = {}) {
+export function buildPracticeHtml(allItems, { title = '練習用プリント', ...hopt } = {}) {
+  const h = hdr(headerBase({ title, ...hopt }))
   const items = allItems.filter((p) => p.kind !== 'essay') // 記述問題は練習用プリントに入れない
   // 1問ぶんの部品。3文字以下の答えは「縦に3回×横に2列」（幅が小さい）、4文字以上は「横3列×縦2段」（幅が広い）
   const cellOf = (p, n) => {
@@ -362,9 +376,9 @@ export function buildPracticeHtml(allItems, { title = '練習用プリント' } 
   const sheets = []
   for (let r = 0; r < rows.length; r += 2) {
     const two = rows.slice(r, r + 2).map((cells) => `<div class="row">${cells.join('')}</div>`)
-    sheets.push(`<div class="sheet">${two.join('')}</div>`)
+    sheets.push(`<div class="sheet">${h}${two.join('')}</div>`)
   }
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_CSS}${HDR_CSS}</style></head><body>` +
     `<div class="noprint"><div class="count">印刷する枚数：合計 ${sheets.length}枚 <small>（${items.length}問・B5・答えの別紙はありません）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>太字の答えを見ながら、左の箱に6回書いて練習します（右の列から順に）。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
     sheets.join('') + PRINT_SCRIPT + '</body></html>'
 }
@@ -409,7 +423,8 @@ const PRACTICE_SCI_CSS = `
 .rows { margin: 1.2mm 0 0 9.5mm; gap: 1mm; }
 `
 
-export function buildPracticeHtmlH(allItems, { title = '練習用プリント' } = {}) {
+export function buildPracticeHtmlH(allItems, { title = '練習用プリント', ...hopt } = {}) {
+  const h = hdr(headerBase({ title, ...hopt }))
   const sci = allItems.length > 0 && isScienceWorkbook(allItems[0].workbook_id)
   const items = allItems.filter((p) => p.kind !== 'essay') // 記述問題は練習用プリントに入れない
   const WIDTH = 160.5 // マス目に使える幅(mm)
@@ -429,9 +444,9 @@ export function buildPracticeHtmlH(allItems, { title = '練習用プリント' }
       `<div class="text">${esc(stripLead(p.before_text))}<b>【${esc(word)}】</b>${esc(p.after_text)}${imgsHtml(p)}</div>` +
       `<div class="code">P${p.id}</div></div><div class="rows">${rows}</div></div>`
   })
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}${sci ? PRACTICE_SCI_CSS : ''}</style></head><body>` +
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}${sci ? PRACTICE_SCI_CSS : ''}${HDR_CSS}</style></head><body>` +
     `<div class="noprint"><div class="count">練習用プリント：${items.length}問 <small>（B5・答えの別紙はありません）</small></div><button id="pbtn" type="button">印刷する</button><button id="sbtn" type="button">HTMLを保存</button><span id="pmsg" style="color:#b00;margin-right:10px"></span>【　】の答えを見ながら、下のマスに4回ずつ書いて練習します。印刷の設定は「B5・縦・余白なし／最小・拡大縮小100%」にしてください。</div>` +
-    `<div class="pages">${cells.join('')}</div>` + PRINT_SCRIPT + '</body></html>'
+    `<table class="hdrtable"><thead><tr><td>${h}</td></tr></thead><tbody><tr><td><div class="pages">${cells.join('')}</div></td></tr></tbody></table>` + PRINT_SCRIPT + '</body></html>'
 }
 
 export function openPracticeWindow(items, options) {
