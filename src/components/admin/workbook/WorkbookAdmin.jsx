@@ -28,15 +28,28 @@ const sentence = (p, showAnswer) => (
   </span>
 )
 
+// リロードしても表示中の状態を保つ（localStorage）
+function usePersisted(key, initial) {
+  const [v, setV] = useState(() => {
+    try { const raw = localStorage.getItem(key); return raw === null ? initial : JSON.parse(raw) } catch { return initial }
+  })
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* 保存できなくても動作に影響なし */ }
+  }, [key, v])
+  return [v, setV]
+}
+
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
 export default function WorkbookAdmin({ subject = '漢字' }) {
   const isScience = subject === '理科' // 理科の問題集は社会とは別の画面（中身の作りは社会と同じ）
   const isKanji = subject === '漢字' // 漢字の問題集と社会などの問題集は画面を分ける。漢字マップ・漢字への結びつけは漢字側だけ
-  const [tab, setTab] = useState('print')
+  const pk = `workbookAdmin:${subject}:`
+  const [savedTab, setTab] = usePersisted(pk + 'tab', 'print')
+  const tab = TABS.some(([key]) => key === savedTab) && (isKanji || savedTab !== 'map') ? savedTab : 'print'
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(false)
-  const [workbookId, setWorkbookId] = useState(null)
-  const [lesson, setLesson] = useState('')
+  const [workbookId, setWorkbookId] = usePersisted(pk + 'workbookId', null)
+  const [lesson, setLesson] = usePersisted(pk + 'lesson', '')
   const [confirm, confirmModal] = useConfirm()
   const [notify, toastEl] = useToast()
 
@@ -110,9 +123,9 @@ function maxRound(rows) {
 
 // 問題・成績一覧：問題文・答え・各回の○×・正解回数・間違い回数。絞り込みと修正
 function ListPanel({ isKanji, hasSection, lessonRows, safely, onChanged, confirm, notify }) {
-  const [filter, setFilter] = useState('all')
-  const [kindFilter, setKindFilter] = useState('all')
-  const [sectionFilter, setSectionFilter] = useState('all')
+  const [filter, setFilter] = usePersisted('workbookAdmin:list:filter', 'all')
+  const [kindFilter, setKindFilter] = usePersisted('workbookAdmin:list:kind', 'all')
+  const [sectionFilter, setSectionFilter] = usePersisted('workbookAdmin:list:section', 'all')
   const [search, setSearch] = useState('')
   const [showAnswer, setShowAnswer] = useState(true)
   const [editing, setEditing] = useState(null)
