@@ -109,6 +109,11 @@ export function WorkbookSolve({ session, onExit }) {
         <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0', whiteSpace: 'pre-wrap' }}>
           {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
         </div>
+        {(p.images || []).length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '6px 0 10px' }}>
+            {p.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', height: 'auto', borderRadius: 10, border: '1px solid #e5dcc3' }} />)}
+          </div>
+        )}
         {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
         {revealed && p.explanation && (
           <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF8E1', border: '1px solid #F2DFA0', fontSize: 16, lineHeight: 1.8, whiteSpace: 'pre-wrap', textAlign: 'left' }}>

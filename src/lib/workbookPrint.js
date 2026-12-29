@@ -50,6 +50,10 @@ const CSS_H = `
 .hrow .text { writing-mode: horizontal-tb; height: auto; flex: 1; font-size: 11.5pt; line-height: 1.55; white-space: pre-line; }
 .hrow .box { width: 46mm; height: 11mm; margin: 0; flex: none; border-width: 0 0 0.4mm 0; }
 .hrow .code { flex: none; margin: 0; }
+.hrow .imgs { display: flex; gap: 2mm; margin-top: 1.5mm; }
+.hrow .imgs img { max-height: 38mm; max-width: 100%; object-fit: contain; border: 0.2mm solid #999; }
+.hrow .tx { flex: 1; min-width: 0; }
+.hrow .tx .text { flex: none; }
 .ans.h { padding: 0; }
 .ans-page { padding: 6mm 4mm; page-break-after: always; }
 .ans-page:last-child { page-break-after: auto; }
@@ -78,7 +82,13 @@ const CSS_SCI = `
 
 // 1問の高さの見積もり(mm)。選択肢などで改行が多い問題は高くなる。1枚に入る問題数は、この高さの合計で決める
 const PAGE_H_MM = 236
+const IMG_H_MM = 40
+const imgsHtml = (p) => ((p.images || []).length ? `<div class="imgs">${p.images.map((u) => `<img src="${esc(u)}">`).join('')}</div>` : '')
 function rowHeightMm(p, sci = false) {
+  const base = rowHeightMm0(p, sci)
+  return base + ((p.images || []).length ? IMG_H_MM : 0)
+}
+function rowHeightMm0(p, sci = false) {
   const lines = String(p.before_text ?? '').concat('□', p.after_text ?? '').split('\n').reduce((n, seg) => n + Math.max(1, Math.ceil(Array.from(seg).length / (sci ? 27 : 20))), 0)
   if (sci) return Math.max(8.6, lines * 5 + 2.6) + (p.kind === 'essay' ? 9 : 0)
   return Math.max(13, lines * 6.4 + 3) + (p.kind === 'essay' ? 11 : 0)
@@ -100,7 +110,7 @@ function pagesH(items, sci = false) {
 function sheetH(items, offset, sci = false) {
   const rows = items.map((p, i) =>
     `<div class="hrow${p.kind === 'essay' ? ' essay' : ''}" style="min-height:${rowHeightMm(p, sci).toFixed(1)}mm"><div class="cb"></div><div class="no">${offset + i + 1}</div>` +
-    `<div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>` +
+    `<div class="tx"><div class="text">${esc(p.before_text)}<span class="t">${esc(p.target_text)}</span>${esc(p.after_text)}</div>${imgsHtml(p)}</div>` +
     `<div class="box"></div><div class="code">P${p.id}</div></div>`)
   return `<div class="sheet h${sci ? ' sci' : ''}">${rows.join('')}</div>`
 }
@@ -375,6 +385,8 @@ body { margin: 0; font-family: 'Zen Maru Gothic', 'Hiragino Maru Gothic ProN', '
 .pi .no { font: 10.5pt sans-serif; flex: none; width: 7mm; text-align: right; padding-top: 0.6mm; }
 .pi .text { flex: 1; font-size: 12.5pt; line-height: 1.6; white-space: pre-line; }
 .pi .text b { font-size: 13.5pt; }
+.pi .imgs { display: flex; gap: 2mm; margin-top: 1.5mm; }
+.pi .imgs img { max-height: 34mm; max-width: 100%; object-fit: contain; border: 0.2mm solid #999; }
 .pi .code { font: 6pt sans-serif; color: #888; flex: none; padding-top: 1.5mm; }
 .rows { margin: 2mm 0 0 9.5mm; display: flex; flex-direction: column; gap: 1.8mm; }
 .rep-row { display: flex; gap: 0; }
@@ -414,7 +426,7 @@ export function buildPracticeHtmlH(allItems, { title = '練習用プリント' }
     const rep = `<div class="rep">${box.repeat(len)}</div>`
     const rows = Array.from({ length: rowsN }, (_, r) => `<div class="rep-row">${rep.repeat(Math.min(reps, 4 - r * reps))}</div>`).join('')
     return `<div class="pi"><div class="line"><div class="no">${i + 1}</div>` +
-      `<div class="text">${esc(stripLead(p.before_text))}<b>【${esc(word)}】</b>${esc(p.after_text)}</div>` +
+      `<div class="text">${esc(stripLead(p.before_text))}<b>【${esc(word)}】</b>${esc(p.after_text)}${imgsHtml(p)}</div>` +
       `<div class="code">P${p.id}</div></div><div class="rows">${rows}</div></div>`
   })
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PRACTICE_H_CSS}${sci ? PRACTICE_SCI_CSS : ''}</style></head><body>` +

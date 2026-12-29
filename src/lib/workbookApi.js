@@ -119,3 +119,38 @@ export const saveSessionAttempts = (sessionId, results, attemptedAt) =>
       { onConflict: 'problem_id,round' }
     )
   )
+
+// ---- 問題に付ける図・写真・資料の画像 ----
+// 画像は公開バケット 'sansu-images' の workbook/ 以下に保存し、公開URLを workbook_problems.images（配列）に入れる
+const IMAGE_BUCKET = 'sansu-images'
+const IMAGE_MAX_WIDTH = 1200
+
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, IMAGE_MAX_WIDTH / img.width)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.width * scale)
+      canvas.height = Math.round(img.height * scale)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      canvas.toBlob(resolve, 'image/jpeg', 0.85)
+    }
+    img.onerror = (e) => { URL.revokeObjectURL(url); reject(e) }
+    img.src = url
+  })
+}
+
+// 画像を縮小・JPEG圧縮してアップロードし、公開URLを返す
+export async function uploadWorkbookImage(file) {
+  const fileName = `workbook/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`
+  const blob = await compressImage(file)
+  const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(fileName, blob, { contentType: 'image/jpeg' })
+  if (error) throw error
+  return supabase.storage.from(IMAGE_BUCKET).getPublicUrl(fileName).data.publicUrl
+}

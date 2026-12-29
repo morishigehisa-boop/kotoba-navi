@@ -6,7 +6,7 @@ import {
   fetchWorkbooks, fetchWorkbookProblems, fetchWorkbookAttempts, summarize,
   updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES, SECTION_LABELS,
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
-  fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts
+  fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts, uploadWorkbookImage
 } from '../../../lib/workbookApi'
 import { openPrintWindow, openBlankWindow, openPracticeWindow } from '../../../lib/workbookPrint'
 import KanjiMap from '../../common/KanjiMap'
@@ -23,7 +23,9 @@ const TABS = [
 
 const mark = (ok) => (ok === undefined || ok === null ? '―' : ok ? '○' : '×')
 const sentence = (p, showAnswer) => (
-  <span style={{ whiteSpace: 'pre-wrap' }}>{p.before_text}<b>【{showAnswer ? p.answer : p.target_text}】</b>{p.after_text}</span>
+  <span style={{ whiteSpace: 'pre-wrap' }}>{p.before_text}<b>【{showAnswer ? p.answer : p.target_text}】</b>{p.after_text}
+    {(p.images || []).length > 0 && <span style={{ display: 'block' }}>{p.images.map((u) => <img key={u} src={u} alt="" style={{ maxWidth: 240, maxHeight: 120, marginTop: 4, marginRight: 4, border: '1px solid #ddd', borderRadius: 4 }} />)}</span>}
+  </span>
 )
 
 // 紙の問題集の管理：問題・答え・各回の正解／不正解、間違った回数を管理する
@@ -227,8 +229,26 @@ function ListPanel({ isKanji, hasSection, lessonRows, safely, onChanged, confirm
 function EditModal({ problem, isKanji, hasSection, onClose, onSave, onDelete, notify }) {
   const [form, setForm] = useState({
     before_text: problem.before_text, target_text: problem.target_text, after_text: problem.after_text, answer: problem.answer, note: problem.note || '',
-    section: problem.section || '', kind: problem.kind || 'term', explanation: problem.explanation || '', explanation_source: problem.explanation_source || ''
+    section: problem.section || '', kind: problem.kind || 'term', explanation: problem.explanation || '', explanation_source: problem.explanation_source || '', images: problem.images || []
   })
+  const [uploading, setUploading] = useState(false)
+  async function addImages(files) {
+    setUploading(true)
+    try {
+      const urls = []
+      for (const f of Array.from(files)) urls.push(await uploadWorkbookImage(f))
+      setForm((fm) => ({ ...fm, images: [...fm.images, ...urls] }))
+    } catch (e) {
+      console.error(e)
+      notify('画像をアップロードできませんでした')
+    } finally {
+      setUploading(false)
+    }
+  }
+  const onPaste = (e) => {
+    const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'))
+    if (files.length) { e.preventDefault(); addImages(files) }
+  }
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   function submit() {
     if (!form.target_text.trim() || !form.answer.trim()) { notify('書き取りにする部分と答えを入れてください'); return }
@@ -252,6 +272,17 @@ function EditModal({ problem, isKanji, hasSection, onClose, onSave, onDelete, no
         {field('問題文：後', 'after_text', false)}
         {field('答え（漢字）', 'answer')}
         {field('メモ', 'note')}
+        <div style={{ marginBottom: 10 }} onPaste={onPaste}>
+          <label className="f-label">図・写真・資料の画像（問題の一部として表示・印刷されます。貼り付け(Ctrl+V)もできます）</label>
+          {form.images.map((u, i) => (
+            <div key={u} style={{ marginBottom: 6 }}>
+              <img src={u} alt="" style={{ maxWidth: '100%', maxHeight: 220, border: '1px solid #ddd', borderRadius: 6 }} />
+              <button className="btn btn-secondary" type="button" style={{ marginLeft: 8 }} onClick={() => setForm((fm) => ({ ...fm, images: fm.images.filter((_, j) => j !== i) }))}>外す</button>
+            </div>
+          ))}
+          <input type="file" accept="image/*" multiple disabled={uploading} onChange={(e) => { if (e.target.files.length) addImages(e.target.files); e.target.value = '' }} />
+          {uploading && <span className="hint"> アップロード中…</span>}
+        </div>
         {hasSection && (
           <>
             <div style={{ marginBottom: 10 }}>
