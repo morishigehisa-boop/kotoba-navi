@@ -4,7 +4,7 @@ import { useConfirm } from '../useConfirm'
 import { useToast } from '../useToast'
 import {
   fetchWorkbooks, fetchWorkbookProblems, fetchWorkbookAttempts, summarize,
-  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES, SECTION_LABELS,
+  updateWorkbookProblem, deleteWorkbookProblem, addWorkbookProblems, addWorkbook, KIND_LABELS, EXPLANATION_SOURCES, SECTION_LABELS, sectionKeysIn,
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts, uploadWorkbookImage
 } from '../../../lib/workbookApi'
@@ -85,7 +85,8 @@ export default function WorkbookAdmin({ subject = '漢字' }) {
   if (loadError) return <ErrorView onRetry={load} />
   if (!data) return <LoadingView />
 
-  const shared = { isKanji, hasSection: !isKanji && !isScience, subject, workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
+  const sectionKeys = sectionKeysIn(problems)
+  const shared = { isKanji, hasSection: !isKanji && !isScience, sectionKeys, subject, workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
   const lessonRows = lesson === 'all' ? rows : rows.filter((r) => r.problem.lesson_no === Number(lesson))
 
   return (
@@ -122,10 +123,12 @@ function maxRound(rows) {
 }
 
 // 問題・成績一覧：問題文・答え・各回の○×・正解回数・間違い回数。絞り込みと修正
-function ListPanel({ isKanji, hasSection, lessonRows, safely, onChanged, confirm, notify }) {
+function ListPanel({ isKanji, hasSection, sectionKeys, lessonRows, safely, onChanged, confirm, notify }) {
   const [filter, setFilter] = usePersisted('workbookAdmin:list:filter', 'all')
   const [kindFilter, setKindFilter] = usePersisted('workbookAdmin:list:kind', 'all')
   const [sectionFilter, setSectionFilter] = usePersisted('workbookAdmin:list:section', 'all')
+  // 問題集を切りかえたとき、その問題集にない区分が選ばれたままにならないようにする
+  useEffect(() => { if (sectionFilter !== 'all' && !sectionKeys.includes(sectionFilter)) setSectionFilter('all') }, [sectionKeys.join(), sectionFilter]) // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState('')
   const [showAnswer, setShowAnswer] = useState(true)
   const [editing, setEditing] = useState(null)
@@ -159,7 +162,7 @@ function ListPanel({ isKanji, hasSection, lessonRows, safely, onChanged, confirm
         {hasSection && (
           <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)}>
             <option value="all">すべての区分</option>
-            {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {sectionKeys.map((k) => <option key={k} value={k}>{SECTION_LABELS[k]}</option>)}
           </select>
         )}
         {hasSection && (
@@ -499,8 +502,9 @@ function Legend() {
   )
 }
 
-function StatsPanel({ rows: allRows, lessons, isKanji, hasSection }) {
-  const [sec, setSec] = useState('all') // 区分（社会など）：all／basic／practice
+function StatsPanel({ rows: allRows, lessons, isKanji, hasSection, sectionKeys: availSections }) {
+  const [sec, setSec] = useState('all') // 区分（社会など）：all／summary／basic／practice／advanced
+  useEffect(() => { if (sec !== 'all' && !availSections.includes(sec)) setSec('all') }, [availSections.join(), sec]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = sec === 'all' ? allRows : allRows.filter((r) => (r.problem.section || '') === sec)
   // 区分ごとの内訳（絞り込みに関係なく、全体を並べて比べる）
   const sectionKeys = !hasSection ? [] : [...Object.keys(SECTION_LABELS), ...(allRows.some((r) => !r.problem.section) ? [''] : [])].filter((k) => allRows.some((r) => (r.problem.section || '') === k))
@@ -532,7 +536,7 @@ function StatsPanel({ rows: allRows, lessons, isKanji, hasSection }) {
         <div className="filters">
           <select value={sec} onChange={(e) => setSec(e.target.value)}>
             <option value="all">すべての区分</option>
-            {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {availSections.map((k) => <option key={k} value={k}>{SECTION_LABELS[k]}</option>)}
           </select>
           <span className="hint" style={{ margin: 0 }}>下の「全体の進み具合」「回ごとの結果」「まだ間違っている問題」が、選んだ区分だけの集計になります</span>
         </div>
@@ -788,10 +792,11 @@ function parseNoRanges(text) {
   return { ranges, bad }
 }
 
-function PrintPanel({ isKanji, hasSection, workbookId, workbooks, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
+function PrintPanel({ isKanji, hasSection, sectionKeys, workbookId, workbooks, lessons, allRows, sessions, sessionItems, safely, onChanged, confirm, notify }) {
   const [cond, setCond] = useState('lastWrong')
   const [lessonSel, setLessonSel] = useState([]) // 選んだ回の配列（空＝すべての回）
-  const [sectionSel, setSectionSel] = useState('all') // 区分（社会など）：all／basic／practice
+  const [sectionSel, setSectionSel] = useState('all') // 区分（社会など）：all／summary／basic／practice／advanced
+  useEffect(() => { if (sectionSel !== 'all' && !sectionKeys.includes(sectionSel)) setSectionSel('all') }, [sectionKeys.join(), sectionSel]) // eslint-disable-line react-hooks/exhaustive-deps
   const [noText, setNoText] = useState('') // 問題番号の範囲（例：01〜15, 21〜35）。選んだ回ごとの番号。空＝すべて
   const [limit, setLimit] = useState('')
   const [shuffle, setShuffle] = useState(false)
@@ -920,7 +925,7 @@ function PrintPanel({ isKanji, hasSection, workbookId, workbooks, lessons, allRo
           {hasSection && (
             <select value={sectionSel} onChange={(e) => setSectionSel(e.target.value)}>
               <option value="all">すべての区分</option>
-              {Object.entries(SECTION_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              {sectionKeys.map((k) => <option key={k} value={k}>{SECTION_LABELS[k]}</option>)}
             </select>
           )}
           <input type="text" placeholder="問題番号の範囲（例：01〜15, 21〜35）" value={noText} onChange={(e) => setNoText(e.target.value)} style={{ width: 250 }} />

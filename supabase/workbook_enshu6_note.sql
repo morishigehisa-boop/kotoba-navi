@@ -1,0 +1,5 @@
+-- 「小6 演習問題集上」(社会, workbooks.id=12) の登録メモ(2026-12-29)。問題は写真から読み取り、本番DBに直接登録した。
+-- 区分(workbook_problems.section): summary=まとめてみよう / practice=練習問題 / advanced=発展問題
+--   ・紙の「記述問題にチャレンジ!」は advanced(kind='essay')。
+--   ・総合の回(第5・9・14・18回)は「練習問題／応用問題／チャレンジ問題」なので、応用・チャレンジを advanced に入れた(元の呼び名は note)。
+-- 管理画面の区分の絞り込みは、その問題集にある区分だけを出す(workbookApi.js の sectionKeysIn)。

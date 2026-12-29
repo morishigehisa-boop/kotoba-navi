@@ -5,12 +5,17 @@ import { fetchAllRows, run } from './db'
 // 採点結果は workbook_attempts に「問題 × 回（round）」で1行。round 1 = 最初のテスト、2以降 = 間違い直し。
 
 // プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
-const WORKBOOK_ORDER = ['小6 錬成問題集上', '漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
+const WORKBOOK_ORDER = ['小6 演習問題集上', '小6 錬成問題集上', '漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
 // 問題の種類（workbook_problems.kind）。term=語句（既定。漢字もこれ）、choice=選択、order=並べ替え、essay=記述
 export const KIND_LABELS = { term: '語句', choice: '選択', order: '並べ替え', essay: '記述' }
-// 区分（workbook_problems.section）。社会など：basic=トレーニング＋基本問題、practice=練習問題、''=区分なし（漢字はすべてこれ）
-export const SECTION_LABELS = { basic: 'トレーニング＋基本問題', practice: '練習問題' }
+// 区分（workbook_problems.section）。社会など：summary=まとめてみよう、basic=トレーニング＋基本問題、practice=練習問題、advanced=発展問題、''=区分なし（漢字はすべてこれ）
+// 問題集によって使う区分がちがう（錬成問題集=basic/practice、演習問題集=summary/practice/advanced）ので、絞り込みには sectionKeysIn で「その問題集にある区分」だけを出す
+export const SECTION_LABELS = { summary: 'まとめてみよう', basic: 'トレーニング＋基本問題', practice: '練習問題', advanced: '発展問題' }
+export const sectionKeysIn = (problems) => {
+  const keys = Object.keys(SECTION_LABELS).filter((k) => problems.some((p) => p.section === k))
+  return keys.length ? keys : Object.keys(SECTION_LABELS)
+}
 // 解説の出どころ（workbook_problems.explanation_source）。paper=紙の解説、ai=AIが補った説明
 export const EXPLANATION_SOURCES = { paper: '紙の解説', ai: 'AIが補った説明' }
 // 社会など、問題文を横書きで印刷する問題集（漢字以外）
