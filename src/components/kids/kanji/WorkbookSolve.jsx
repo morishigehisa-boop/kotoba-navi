@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { LoadingView, ErrorView } from '../../common/Status'
 import { StudyHeader } from '../AnswerButtons'
 import {
-  fetchWorkbookSessions, fetchWorkbookSessionItems, fetchWorkbookProblems, fetchWorkbookAttempts, saveSessionAttempts
+  fetchWorkbooks, fetchWorkbookSessions, fetchWorkbookSessionItems, fetchWorkbookProblems, fetchWorkbookAttempts, saveSessionAttempts
 } from '../../../lib/workbookApi'
 
 // 出題中の問題集：問題を見る → 紙に書く → 答えを見る → ○×を入れる（採点が登録される）
@@ -12,13 +12,14 @@ export function WorkbookList({ onStart }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   useEffect(() => {
-    Promise.all([fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchWorkbookAttempts()])
-      .then(([sessions, items, attempts]) => {
+    Promise.all([fetchWorkbookSessions(), fetchWorkbookSessionItems(), fetchWorkbookAttempts(), fetchWorkbooks()])
+      .then(([sessions, items, attempts, workbooks]) => {
+        const wbById = new Map(workbooks.map((w) => [w.id, w]))
         const done = new Set(attempts.filter((a) => a.session_id).map((a) => `${a.session_id}:${a.problem_id}`))
         const rows = sessions.map((s) => {
           const its = items.filter((i) => i.session_id === s.id)
           const left = its.filter((i) => !done.has(`${s.id}:${i.problem_id}`)).length
-          return { s, total: its.length, left }
+          return { s, total: its.length, left, wb: wbById.get(s.workbook_id) }
         }).filter((r) => r.total > 0)
         setData(rows)
       })
@@ -27,12 +28,13 @@ export function WorkbookList({ onStart }) {
   if (error) return <div className="card"><div>よみこめなかったよ</div></div>
   if (!data) return null
   const open = data.filter((r) => r.left > 0)
-  if (open.length === 0) return null
   return (
     <div className="card" style={{ alignItems: 'stretch', textAlign: 'left', marginBottom: 12 }}>
-      <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 出題中の問題集</div>
-      {open.map(({ s, total, left }) => (
+      <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 いまやる問題集</div>
+      {open.length === 0 && <div style={{ fontSize: 15, padding: '8px 0' }}>いまやる問題集はないよ。ぜんぶ終わっているよ 🎉</div>}
+      {open.map(({ s, total, left, wb }) => (
         <button key={s.id} className="btn btn-reveal" onClick={() => onStart(s)}>
+          {wb && <div style={{ fontSize: 13, marginBottom: 2 }}>【{wb.subject || '漢字'}】{wb.name}</div>}
           <div>{s.title}</div>
           <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
         </button>
