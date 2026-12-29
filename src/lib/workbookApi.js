@@ -5,7 +5,7 @@ import { fetchAllRows, run } from './db'
 // 採点結果は workbook_attempts に「問題 × 回（round）」で1行。round 1 = 最初のテスト、2以降 = 間違い直し。
 
 // プルダウンの並び順（上から）。ここにない問題集は、その後ろにidの順で並ぶ。先頭が最初に選ばれる
-const WORKBOOK_ORDER = ['漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
+const WORKBOOK_ORDER = ['小6 錬成問題集上', '漢字と言葉6年上', '漢字と言葉6年上 小学漢字1026題', '漢字と言葉5年下', '漢字テストシリーズ5年下']
 const workbookRank = (w) => { const i = WORKBOOK_ORDER.indexOf(w.name); return i < 0 ? WORKBOOK_ORDER.length : i }
 // 問題の種類（workbook_problems.kind）。term=語句（既定。漢字もこれ）、choice=選択、order=並べ替え、essay=記述
 export const KIND_LABELS = { term: '語句', choice: '選択', order: '並べ替え', essay: '記述' }
