@@ -45,13 +45,13 @@ export default function SessionPreview({ problems, title, workbook, onClose }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
-        <h2>子どもの画面プレビュー</h2>
-        <p className="hint" style={{ marginTop: 0 }}>
-          出題を作ると、子どもの画面にこう表示されます（この確認では出題も採点も保存されません）。
+      <div className="modal" style={{ maxWidth: 560, maxHeight: '96vh', padding: 14, overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+        <h2 style={{ margin: '0 0 6px' }}>子どもの画面プレビュー</h2>
+        <p className="hint" style={{ marginTop: 0, marginBottom: 6 }}>
+          出題を作ると、子どもの画面にこう表示されます（保存はされません）。
           {idx < 0 ? '「問題を見る」で1問目から確認できます。' : `${idx + 1}／${total}問目`}
         </p>
-        <iframe title="子どもの画面" srcDoc={html} style={{ width: '100%', height: 420, border: '1px solid #ddd', borderRadius: 10, background: '#fff' }} />
+        <iframe title="子どもの画面" srcDoc={html} style={{ width: '100%', height: 'calc(96vh - 190px)', minHeight: 360, border: '1px solid #ddd', borderRadius: 10, background: '#fff' }} />
         <div className="modal-actions" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div>
             <button className="btn btn-secondary" disabled={idx < 0} onClick={() => go(idx - 1)}>← 前</button>{' '}
