@@ -33,13 +33,44 @@ export function WorkbookList({ onStart }) {
       <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 いまやる問題集</div>
       {open.length === 0 && <div style={{ fontSize: 15, padding: '8px 0' }}>いまやる問題集はないよ。ぜんぶ終わっているよ 🎉</div>}
       {open.map(({ s, total, left, wb }) => (
-        <button key={s.id} className="btn btn-reveal" onClick={() => onStart(s)}>
-          {wb && <div style={{ fontSize: 13, marginBottom: 2 }}>【{wb.subject || '漢字'}】{wb.name}</div>}
-          <div>{s.title}</div>
-          <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
-        </button>
+        <WorkbookListItem key={s.id} s={s} total={total} left={left} wb={wb} onStart={() => onStart(s)} />
       ))}
     </div>
+  )
+}
+
+// 問題カード（子どもの画面と、管理画面のプレビューで共通）
+export function SolveCard({ session, p, idx, total, revealed }) {
+  return (
+    <div className="card">
+      <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}　{idx + 1}／{total}</div>
+      <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0', whiteSpace: 'pre-wrap' }}>
+        {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
+      </div>
+      {(p.images || []).length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '6px 0 10px' }}>
+          {p.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', height: 'auto', borderRadius: 10, border: '1px solid #e5dcc3' }} />)}
+        </div>
+      )}
+      {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
+      {revealed && p.explanation && (
+        <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF8E1', border: '1px solid #F2DFA0', fontSize: 16, lineHeight: 1.8, whiteSpace: 'pre-wrap', textAlign: 'left' }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#8a6d1a', marginBottom: 4 }}>💡 かいせつ{p.explanation_source === 'ai' ? '（AIがおぎなった説明）' : ''}</div>
+          {p.explanation}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 一覧の1件分（子どもの画面と、管理画面のプレビューで共通）
+export function WorkbookListItem({ s, total, left, wb, onStart }) {
+  return (
+    <button className="btn btn-reveal" onClick={onStart}>
+      {wb && <div style={{ fontSize: 13, marginBottom: 2 }}>【{wb.subject || '漢字'}】{wb.name}</div>}
+      <div>{s.title}</div>
+      <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
+    </button>
   )
 }
 
@@ -106,24 +137,7 @@ export function WorkbookSolve({ session, onExit }) {
   return (
     <>
       <StudyHeader done={idx} total={total} onQuit={onExit} />
-      <div className="card">
-        <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}　{idx + 1}／{total}</div>
-        <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0', whiteSpace: 'pre-wrap' }}>
-          {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
-        </div>
-        {(p.images || []).length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: '6px 0 10px' }}>
-            {p.images.map((u) => <img key={u} src={u} alt="" style={{ width: '100%', height: 'auto', borderRadius: 10, border: '1px solid #e5dcc3' }} />)}
-          </div>
-        )}
-        {!revealed && <div style={{ fontSize: 14, marginBottom: 6 }}>紙に書いてから、答えを見よう</div>}
-        {revealed && p.explanation && (
-          <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: '#FFF8E1', border: '1px solid #F2DFA0', fontSize: 16, lineHeight: 1.8, whiteSpace: 'pre-wrap', textAlign: 'left' }}>
-            <div style={{ fontSize: 13, fontWeight: 800, color: '#8a6d1a', marginBottom: 4 }}>💡 かいせつ{p.explanation_source === 'ai' ? '（AIがおぎなった説明）' : ''}</div>
-            {p.explanation}
-          </div>
-        )}
-      </div>
+      <SolveCard session={session} p={p} idx={idx} total={total} revealed={revealed} />
       {!revealed ? (
         <button className="btn btn-reveal" onClick={() => setRevealed(true)}>タップして答えを見る</button>
       ) : (

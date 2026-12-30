@@ -8,6 +8,7 @@ import {
   saveWorkbookAttempts, deleteWorkbookAttempts, parseProblemLine,
   fetchWorkbookSessions, fetchWorkbookSessionItems, createWorkbookSession, deleteWorkbookSession, saveSessionAttempts, uploadWorkbookImage
 } from '../../../lib/workbookApi'
+import SessionPreview from './SessionPreview'
 import { openPrintWindow, openBlankWindow, openPracticeWindow } from '../../../lib/workbookPrint'
 import KanjiMap from '../../common/KanjiMap'
 import { fetchMapKanji, fetchProblemKanjiLinks, buildKanjiStatus, linkProblemsToKanji } from '../../../lib/kanjiMap'
@@ -804,6 +805,7 @@ function PrintPanel({ isKanji, hasSection, sectionKeys, workbookId, workbooks, l
   const setRvKey = (k, v) => setRv((o) => { const n = { ...o, [k]: v }; localStorage.setItem(REVIEW_KEY, JSON.stringify(n)); return n })
   const [grading, setGrading] = useState(null)
   const [wrongSet, setWrongSet] = useState(null)
+  const [preview, setPreview] = useState(null) // 子どもの画面プレビュー：{ problems, title }
   const noParsed = useMemo(() => parseNoRanges(noText), [noText])
   const inNo = (n) => noParsed.ranges.length === 0 || noParsed.ranges.some(([a, b]) => n >= a && n <= b)
   const candidates = allRows.filter((r) => (lessonSel.length === 0 || lessonSel.includes(r.problem.lesson_no)) && inNo(r.problem.no) && (sectionSel === 'all' || (r.problem.section || '') === sectionSel) && matches(cond, r))
@@ -825,6 +827,14 @@ function PrintPanel({ isKanji, hasSection, sectionKeys, workbookId, workbooks, l
   const practiceSession = (sid, title) => {
     const probs = itemsOf(sid).map((i) => rowById.get(i.problem_id)?.problem).filter(Boolean)
     openPracticeWindow(probs, { title: `練習用プリント ${title}`, header: headerOf(`練習用 ${title}`, mine.find((x) => x.id === sid)?.created_at) })
+  }
+
+  // 出題を作る前に、子どもの画面でどう見えるかを確認する（保存しない）
+  const openPreview = () => {
+    if (picked.length === 0) { notify('該当する問題がありません'); return }
+    const lessonLabel = lessonLabelOf(lessonSel) + (noText.trim() ? ` No.${noText.trim()}` : '') + (sectionSel === 'all' ? '' : ` ${SECTION_LABELS[sectionSel]}`)
+    const condLabel = CONDITIONS.find(([k]) => k === cond)[1].split('（')[0]
+    setPreview({ problems: picked.map((r) => r.problem), title: `${lessonLabel} ${condLabel} ${picked.length}問${shuffle ? '（ランダム）' : ''}` })
   }
 
   const make = (part) => safely(async () => {
@@ -954,6 +964,7 @@ function PrintPanel({ isKanji, hasSection, sectionKeys, workbookId, workbooks, l
           </table>
         </div>
         <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
+          <button className="btn btn-secondary" onClick={openPreview}>👀 子どもの画面で見る</button>{' '}
           <button className="btn btn-primary" onClick={make('all')}>出題プリント印刷（問題＋答え・{picked.length}問{shuffle ? '・ランダム' : ''}）</button>{' '}
           <button className="btn btn-secondary" onClick={make('questions')}>問題だけ印刷</button>{' '}
           <button className="btn btn-secondary" onClick={make('answers')}>答えだけ印刷</button>{' '}
@@ -1010,6 +1021,7 @@ function PrintPanel({ isKanji, hasSection, sectionKeys, workbookId, workbooks, l
         />
       )}
       {wrongSet && <WrongSetModal workbookId={workbookId} {...wrongSet} onClose={() => setWrongSet(null)} safely={safely} onChanged={onChanged} />}
+      {preview && <SessionPreview {...preview} workbook={workbooks.find((w) => w.id === workbookId)} onClose={() => setPreview(null)} />}
     </div>
   )
 }
