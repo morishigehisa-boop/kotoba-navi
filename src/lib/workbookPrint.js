@@ -449,8 +449,8 @@ export function buildPracticeHtmlH(allItems, { title = '練習用プリント', 
     `<table class="hdrtable"><thead><tr><td>${h}</td></tr></thead><tbody><tr><td><div class="pages">${cells.join('')}</div></td></tr></tbody></table>` + PRINT_SCRIPT + '</body></html>'
 }
 
-export function openPracticeWindow(items, options) {
+export function openPracticeWindow(items, options, win) {
   if (!items.some((p) => p.kind !== 'essay')) throw new Error('練習用プリントにできる問題がありません（記述問題は練習用プリントに入りません）')
   const horizontal = items.length > 0 && isHorizontalWorkbook(items[0].workbook_id)
-  showHtml((horizontal ? buildPracticeHtmlH : buildPracticeHtml)(items, options), options?.title)
+  showHtml((horizontal ? buildPracticeHtmlH : buildPracticeHtml)(items, options), options?.title, win)
 }

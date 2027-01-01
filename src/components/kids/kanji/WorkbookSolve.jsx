@@ -5,6 +5,23 @@ import {
   fetchWorkbooks, fetchWorkbookSessions, fetchWorkbookSessionItems, fetchWorkbookProblems, fetchWorkbookAttempts, saveSessionAttempts
 } from '../../../lib/workbookApi'
 import { SUBJECT_COLORS, SUBJECT_EMOJI } from '../../../lib/tasks'
+import { openPracticeWindow, openBlankWindow } from '../../../lib/workbookPrint'
+
+// 練習用プリントを開く（出題に入っている問題を、その順番で）。印刷の窓は、タップ直後に先に開く（iPadのポップアップ対策）
+async function openPractice(s, wb) {
+  const win = openBlankWindow()
+  try {
+    const [items, problems] = await Promise.all([fetchWorkbookSessionItems(), fetchWorkbookProblems()])
+    const pById = new Map(problems.map((p) => [p.id, p]))
+    const probs = items.filter((i) => i.session_id === s.id).sort((a, b) => a.position - b.position).map((i) => pById.get(i.problem_id)).filter(Boolean)
+    const head = `${wb?.name || ''} ・ ${new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })} ・ 練習用 ${s.title}`
+    openPracticeWindow(probs, { title: `練習用プリント ${s.title}`, header: head }, win)
+  } catch (e) {
+    console.error(e)
+    if (win) win.close()
+    window.alert('プリントを開けなかったよ。もう一度おしてね')
+  }
+}
 
 // 出題中の問題集：問題を見る → 紙に書く → 答えを見る → ○×を入れる（採点が登録される）
 
@@ -34,7 +51,7 @@ export function WorkbookList({ onStart }) {
       <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 いまやる問題集</div>
       {open.length === 0 && <div style={{ fontSize: 15, padding: '8px 0' }}>いまやる問題集はないよ。ぜんぶ終わっているよ 🎉</div>}
       {open.map(({ s, total, left, wb }) => (
-        <WorkbookListItem key={s.id} s={s} total={total} left={left} wb={wb} onStart={() => onStart(s)} />
+        <WorkbookListItem key={s.id} s={s} total={total} left={left} wb={wb} onStart={() => onStart(s)} onPractice={() => openPractice(s, wb)} />
       ))}
     </div>
   )
@@ -65,16 +82,17 @@ export function SolveCard({ session, p, idx, total, revealed }) {
 }
 
 // 一覧の1件分（子どもの画面と、管理画面のプレビューで共通）
-export function WorkbookListItem({ s, total, left, wb, onStart }) {
+export function WorkbookListItem({ s, total, left, wb, onStart, onPractice }) {
   // 教科の色はHOMEと同じ。「漢字」は国語の色にそろえる
   const subject = wb?.subject || '漢字'
   const key = subject === '漢字' ? '国語' : subject
   const color = SUBJECT_COLORS[key]?.main || '#4AA8D8'
   return (
+    <div style={{ marginBottom: 10 }}>
     <button
       className="btn btn-reveal"
       onClick={onStart}
-      style={{ background: color, boxShadow: `0 5px 0 color-mix(in srgb, ${color} 70%, black)`, marginBottom: 10 }}
+      style={{ background: color, boxShadow: `0 5px 0 color-mix(in srgb, ${color} 70%, black)`, marginBottom: 0 }}
     >
       <div style={{ display: 'inline-block', fontSize: 22, fontWeight: 900, background: 'rgba(255,255,255,.95)', color, borderRadius: 999, padding: '2px 14px', marginBottom: 6 }}>
         {SUBJECT_EMOJI[key] || '📘'} {subject}
@@ -83,6 +101,16 @@ export function WorkbookListItem({ s, total, left, wb, onStart }) {
       <div>{s.title}</div>
       <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
     </button>
+    {onPractice && (
+      <button
+        className="btn"
+        onClick={onPractice}
+        style={{ marginTop: 10, width: '100%', minHeight: 52, fontSize: 18, fontWeight: 800, background: '#fff', color, border: `3px solid ${color}`, borderRadius: 16 }}
+      >
+        ✏️ れんしゅうプリントをひらく
+      </button>
+    )}
+    </div>
   )
 }
 
