@@ -301,6 +301,9 @@ export default function KidsApp({ initialScreen = 'home' }) {
         >
           {soundMuted ? '🔇' : '🔊'}
         </button>
+        <button className="stat mute-btn" title="さいしんのじょうたいにする" aria-label="ページをよみこみなおす" onClick={() => window.location.reload()}>
+          🔄
+        </button>
         <div className="stat point">⭐ {progress.points} ポイント</div>
       </div>
 
