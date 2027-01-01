@@ -4,6 +4,7 @@ import { StudyHeader } from '../AnswerButtons'
 import {
   fetchWorkbooks, fetchWorkbookSessions, fetchWorkbookSessionItems, fetchWorkbookProblems, fetchWorkbookAttempts, saveSessionAttempts
 } from '../../../lib/workbookApi'
+import { SUBJECT_COLORS, SUBJECT_EMOJI } from '../../../lib/tasks'
 
 // 出題中の問題集：問題を見る → 紙に書く → 答えを見る → ○×を入れる（採点が登録される）
 
@@ -65,9 +66,20 @@ export function SolveCard({ session, p, idx, total, revealed }) {
 
 // 一覧の1件分（子どもの画面と、管理画面のプレビューで共通）
 export function WorkbookListItem({ s, total, left, wb, onStart }) {
+  // 教科の色はHOMEと同じ。「漢字」は国語の色にそろえる
+  const subject = wb?.subject || '漢字'
+  const key = subject === '漢字' ? '国語' : subject
+  const color = SUBJECT_COLORS[key]?.main || '#4AA8D8'
   return (
-    <button className="btn btn-reveal" onClick={onStart}>
-      {wb && <div style={{ fontSize: 13, marginBottom: 2 }}>【{wb.subject || '漢字'}】{wb.name}</div>}
+    <button
+      className="btn btn-reveal"
+      onClick={onStart}
+      style={{ background: color, boxShadow: `0 5px 0 color-mix(in srgb, ${color} 70%, black)`, marginBottom: 10 }}
+    >
+      <div style={{ display: 'inline-block', fontSize: 22, fontWeight: 900, background: 'rgba(255,255,255,.95)', color, borderRadius: 999, padding: '2px 14px', marginBottom: 6 }}>
+        {SUBJECT_EMOJI[key] || '📘'} {subject}
+      </div>
+      {wb && <div style={{ fontSize: 13, marginBottom: 2 }}>{wb.name}</div>}
       <div>{s.title}</div>
       <div style={{ fontSize: 14, marginTop: 4 }}>のこり {left}／{total}問</div>
     </button>
