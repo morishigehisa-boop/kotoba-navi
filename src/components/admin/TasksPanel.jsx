@@ -55,6 +55,14 @@ export default function TasksPanel() {
     setFormOpen(false)
   }
 
+  // 入力フォームの値をそのまま使って、新規登録のポップアップを開く（「続けて登録」用）
+  function openFormWith(values) {
+    setForm(values)
+    setEditingId(null)
+    setDuplicating(true)
+    setFormOpen(true)
+  }
+
   // ポップアップを開く。duplicate：登録済みのやることをコピーした内容で新規登録する（内容を変えて登録できる）
   function openForm({ task = null, duplicate = false } = {}) {
     setForm(task ? taskToForm(task) : emptyForm())
@@ -88,7 +96,11 @@ export default function TasksPanel() {
         editingId
       )
       await reload()
-      notify(editingId ? '更新しました' : '登録しました', 'success')
+      if (editingId) notify('更新しました', 'success')
+      else {
+        const saved = form // 続けて登録するとき、同じ内容から始められるようにする
+        notify('登録しました', 'success', { action: { label: '＋ 続けて登録', onClick: () => openFormWith(saved) } })
+      }
       resetForm()
     } catch (e) {
       notify(`保存に失敗しました：${e.message}`)

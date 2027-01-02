@@ -22,10 +22,16 @@ import './admin.css'
 const AREAS = [
   ['home', '🏠 ホーム（やること）'],
   ['kotoba', '📚 ことばナビ'],
-  ['workbook', '📘 漢字の問題集'],
-  ['social', '🌏 社会の問題集'],
-  ['science', '🔬 理科の問題集']
+  ['workbook', '📘 問題集（漢字・社会・理科）']
 ]
+// 問題集の教科（WorkbookAdmin の subject）
+const WORKBOOK_SUBJECTS = [
+  ['漢字', '📘 漢字'],
+  ['社会', '🌏 社会'],
+  ['理科', '🔬 理科']
+]
+// 以前は「社会の問題集」「理科の問題集」が別のエリアだった。前回の保存値を新しい形に読みかえる
+const LEGACY_AREA = { social: ['workbook', '社会'], science: ['workbook', '理科'] }
 const HOME_TABS = [
   ['calendar', '📅 予定カレンダー'],
   ['tasks', '📝 やること一覧'],
@@ -53,8 +59,18 @@ function Tabs({ tabs, active, onChange }) {
 
 export default function AdminApp() {
   // 最後に開いた方（ホーム／ことばナビ）を覚えておく
-  const [area, setAreaState] = useState(() => (['home', 'workbook', 'social'].includes(loadString(STORAGE_KEYS.adminArea)) ? loadString(STORAGE_KEYS.adminArea) : 'kotoba'))
+  const [area, setAreaState] = useState(() => {
+    const saved = loadString(STORAGE_KEYS.adminArea)
+    if (LEGACY_AREA[saved]) return LEGACY_AREA[saved][0]
+    return ['home', 'workbook'].includes(saved) ? saved : 'kotoba'
+  })
   const setArea = (a) => { setAreaState(a); saveString(STORAGE_KEYS.adminArea, a) }
+  const [wbSubject, setWbSubjectState] = useState(() => {
+    const saved = loadString(STORAGE_KEYS.adminWorkbookSubject)
+    if (WORKBOOK_SUBJECTS.some(([k]) => k === saved)) return saved
+    return LEGACY_AREA[loadString(STORAGE_KEYS.adminArea)]?.[1] ?? '漢字'
+  })
+  const setWbSubject = (s) => { setWbSubjectState(s); saveString(STORAGE_KEYS.adminWorkbookSubject, s) }
   const [homeTab, setHomeTab] = useState('calendar')
   // ブラウザのタブの名前（子ども画面は「勉強がんばるアプリ」のまま）
   useEffect(() => {
@@ -87,9 +103,16 @@ export default function AdminApp() {
         </>
       )}
       {area === 'kotoba' && <KotobaAdmin />}
-      {area === 'workbook' && <WorkbookAdmin key="kanji" subject="漢字" />}
-      {area === 'social' && <WorkbookAdmin key="social" subject="社会" />}
-      {area === 'science' && <WorkbookAdmin key="science" subject="理科" />}
+      {area === 'workbook' && (
+        <>
+          <div className="subject-switch" role="tablist" aria-label="教科">
+            {WORKBOOK_SUBJECTS.map(([key, label]) => (
+              <button key={key} role="tab" aria-selected={wbSubject === key} className={`subject-btn ${wbSubject === key ? 'active' : ''}`} onClick={() => setWbSubject(key)}>{label}</button>
+            ))}
+          </div>
+          <WorkbookAdmin key={wbSubject} subject={wbSubject} />
+        </>
+      )}
     </div>
   )
 }

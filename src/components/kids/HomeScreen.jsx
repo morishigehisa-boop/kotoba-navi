@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Character from './Character'
 import { LoadingView, ErrorView } from '../common/Status'
 import { SUBJECTS, SUBJECT_EMOJI, subjectStyle, taskPoints, completionKey, buildHomeTasks, buildTomorrowItems, fetchMilestones, fetchTasks, fetchTaskCompletions, fetchTaskMoves, moveTaskToToday, setTaskPriority, completeTask, uncompleteTask } from '../../lib/tasks'
@@ -45,6 +45,8 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
   const [lateOpen, setLateOpen] = useState(null) // null＝件数におまかせ
   const [tomorrowOpen, setTomorrowOpen] = useState(false)
   const [events, setEvents] = useState([])
+  const [undoneItem, setUndoneItem] = useState(null) // 「終わった」を取り消した直後の1件（「やっぱり終わり」で戻せる）
+  const undoneTimer = useRef(null)
 
   function load() {
     setLoadFailed(false)
@@ -108,6 +110,12 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
       setCompletions(prev)
       setError('うまくいかなかったよ。もう一度押してね')
       return
+    }
+    clearTimeout(undoneTimer.current)
+    if (toDone) setUndoneItem(null)
+    else {
+      setUndoneItem(item)
+      undoneTimer.current = setTimeout(() => setUndoneItem(null), 7000)
     }
     const after = buildHomeTasks(tasks, next, todayISO, moves)
     // 明日の分を先に終わらせたときは、「今日の分を全部達成」には数えない
@@ -253,6 +261,13 @@ export default function HomeScreen({ character, accessory, pendingSession, onRes
           </button>
           {tomorrowOpen && tomorrowItems.map((item) => <TaskRow key={completionKey(item.task.id, item.date)} item={item} done={item.done} showSubject {...rowProps} />)}
         </section>
+      )}
+
+      {undoneItem && (
+        <div className="undo-banner" role="status">
+          <span className="undo-banner-text">「{undoneItem.task.title}」を もどしたよ</span>
+          <button className="undo-banner-btn" onClick={() => handleToggle(undoneItem, true)}>やっぱり終わり</button>
+        </div>
       )}
 
       {doneToday.length > 0 && (

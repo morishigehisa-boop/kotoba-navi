@@ -286,13 +286,13 @@ body { margin: 0; background: var(--bg); }
 .task-check { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--c, var(--fox)); background: var(--soft, #fff); color: #fff; font-size: 20px; font-weight: 800; }
 .task-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .task-title { font-size: 17px; font-weight: 800; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
-.task-subject-tag { font-size: 12px; font-weight: 800; color: var(--c, var(--ink-soft)); }
-.task-note { font-size: 12px; font-weight: 700; color: var(--ink-soft); }
-.task-go { flex: none; align-self: center; min-height: 44px; margin-right: 10px; padding: 0 14px; border: none; border-radius: 14px; background: var(--c, var(--fox)); color: #fff; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.task-subject-tag { font-size: 14px; font-weight: 800; color: var(--c, var(--ink-soft)); }
+.task-note { font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+.task-go { flex: none; align-self: center; min-height: 52px; margin-right: 10px; padding: 0 16px; border: none; border-radius: 14px; background: var(--c, var(--fox)); color: #fff; font-family: inherit; font-size: 16px; font-weight: 800; cursor: pointer; }
 .task-go:active { transform: scale(.95); }
-.task-move { flex: none; align-self: center; min-height: 44px; margin-right: 8px; padding: 0 12px; border: 2px solid var(--c, var(--fox)); border-radius: 14px; background: #fff; color: var(--c, var(--fox)); font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.task-move { flex: none; align-self: center; min-height: 52px; margin-right: 8px; padding: 0 14px; border: 2px solid var(--c, var(--fox)); border-radius: 14px; background: #fff; color: var(--c, var(--fox)); font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 .task-move:active { transform: scale(.95); }
-.task-star { flex: none; align-self: center; width: 44px; min-height: 44px; margin-right: 6px; border: none; background: none; font-family: inherit; font-size: 24px; line-height: 1; color: var(--ink-soft); cursor: pointer; }
+.task-star { flex: none; align-self: center; width: 52px; min-height: 52px; margin-right: 4px; border: none; background: none; font-family: inherit; font-size: 30px; line-height: 1; color: var(--ink-soft); cursor: pointer; }
 .task-star.on { color: #F5A623; }
 .task-star:active { transform: scale(.9); }
 .priority-label { color: #B26A00; }
@@ -303,9 +303,9 @@ body { margin: 0; background: var(--bg); }
 .task-row.done .task-check { background: var(--c, var(--ok)); border-color: var(--c, var(--ok)); }
 .task-row.done .task-title { text-decoration: line-through; color: var(--ink-soft); }
 
-.late-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 16px; margin-bottom: 8px; background: #FFF1E0; border: 2px solid #FFD9A0; border-radius: 16px; color: var(--bad-dark); font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
-.late-toggle-hint { font-size: 12px; color: var(--ink-soft); }
-.late-date { font-size: 13px; font-weight: 800; color: var(--ink-soft); margin: 8px 0 4px 4px; }
+.late-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 56px; padding: 0 16px; margin-bottom: 8px; background: #FFF1E0; border: 2px solid #FFD9A0; border-radius: 16px; color: var(--bad-dark); font-family: inherit; font-size: 17px; font-weight: 800; cursor: pointer; }
+.late-toggle-hint { font-size: 14px; color: var(--ink-soft); }
+.late-date { font-size: 15px; font-weight: 800; color: var(--ink-soft); margin: 8px 0 4px 4px; }
 
 /* ===== 下のメニュー ===== */
 .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; z-index: 40; display: flex; background: #fff; border-top: 1px solid #EFE3CB; box-shadow: 0 -4px 12px rgba(140,110,50,0.08); padding-bottom: env(safe-area-inset-bottom); }
@@ -413,3 +413,9 @@ body { margin: 0; background: var(--bg); }
 .point-history-delta.minus { color: #D9534F; }
 .point-history-empty { padding: 14px 0; text-align: center; font-size: 13px; color: #888; }
 .point-history-more { width: 100%; min-height: 44px; margin-top: 8px; background: #f3f0fa; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; color: #6a54b0; cursor: pointer; }
+
+/* 「終わった」を取り消した直後に出す、もとにもどすバー（押しまちがい対策） */
+.undo-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 456px; z-index: 60; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; background: #4A4540; color: #fff; border-radius: 16px; box-shadow: 0 6px 16px rgba(0,0,0,.25); animation: cardIn .25s ease; }
+.undo-banner-text { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.undo-banner-btn { flex: none; min-height: 48px; padding: 0 16px; border: none; border-radius: 12px; background: #fff; color: var(--fox-dark); font-family: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.undo-banner-btn:active { transform: scale(.95); }

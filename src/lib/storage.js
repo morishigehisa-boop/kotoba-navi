@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   sansuCounted: 'kotoba_navi_sansu_counted', // すごろくに数えた、さんすうの習得問題ID
   sansuResume: 'kotoba_navi_sansu_resume', // さんすうの「つづきから」
   adminArea: 'kotoba_navi_admin_area',
+  adminWorkbookSubject: 'kotoba_navi_admin_workbook_subject', // 問題集エリアで最後に開いた教科
   adminSubjects: 'kotoba_navi_admin_subjects',
   adminCalRange: 'kotoba_navi_admin_cal_range',
   sansuLastUnit: 'sansu_last_unit',

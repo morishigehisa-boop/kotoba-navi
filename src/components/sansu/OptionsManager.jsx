@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { addSansuOption, deleteSansuOption } from '../../lib/sansuApi'
+import { useNotice } from '../common/useNotice'
 
 // 単元・教材名の選択肢の追加・削除（ふだんは閉じておく）
 export default function OptionsManager({ units, sources, onChange }) {
@@ -26,6 +27,7 @@ export default function OptionsManager({ units, sources, onChange }) {
 }
 
 function OptionSection({ title, type, items, placeholder, onChange }) {
+  const [notice, noticeEl] = useNotice()
   const [name, setName] = useState('')
 
   async function add() {
@@ -35,7 +37,7 @@ function OptionSection({ title, type, items, placeholder, onChange }) {
       setName('')
       onChange()
     } catch (e) {
-      window.alert(`追加できませんでした：${e.message}`)
+      notice(`追加できませんでした：${e.message}`)
     }
   }
 
@@ -45,7 +47,7 @@ function OptionSection({ title, type, items, placeholder, onChange }) {
       await deleteSansuOption(id)
       onChange()
     } catch (e) {
-      window.alert(`削除できませんでした：${e.message}`)
+      notice(`削除できませんでした：${e.message}`)
     }
   }
 
@@ -64,6 +66,7 @@ function OptionSection({ title, type, items, placeholder, onChange }) {
         <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
         <button type="button" onClick={add}>追加</button>
       </div>
+      {noticeEl}
     </div>
   )
 }

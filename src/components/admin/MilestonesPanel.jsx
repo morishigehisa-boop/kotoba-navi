@@ -47,7 +47,8 @@ export default function MilestonesPanel() {
     try {
       await saveMilestone({ event_date: form.event_date, title }, editingId)
       setMilestones(await fetchMilestones())
-      notify(editingId ? 'イベントを更新しました' : 'イベントを登録しました', 'success')
+      if (editingId) notify('イベントを更新しました', 'success')
+      else notify('イベントを登録しました', 'success', { action: { label: '＋ 続けて登録', onClick: () => openForm() } })
       closeForm()
     } catch (err) {
       notify(`保存に失敗しました：${err.message}`)

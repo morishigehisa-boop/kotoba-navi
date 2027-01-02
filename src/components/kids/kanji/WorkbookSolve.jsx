@@ -6,9 +6,10 @@ import {
 } from '../../../lib/workbookApi'
 import { SUBJECT_COLORS, SUBJECT_EMOJI } from '../../../lib/tasks'
 import { openPracticeWindow, openBlankWindow } from '../../../lib/workbookPrint'
+import { useNotice } from '../../common/useNotice'
 
 // 練習用プリントを開く（出題に入っている問題を、その順番で）。印刷の窓は、タップ直後に先に開く（iPadのポップアップ対策）
-async function openPractice(s, wb) {
+async function openPractice(s, wb, onError) {
   const win = openBlankWindow()
   try {
     const [items, problems] = await Promise.all([fetchWorkbookSessionItems(), fetchWorkbookProblems()])
@@ -19,7 +20,7 @@ async function openPractice(s, wb) {
   } catch (e) {
     console.error(e)
     if (win) win.close()
-    window.alert('プリントを開けなかったよ。もう一度おしてね')
+    onError('プリントを開けなかったよ。もう一度おしてね')
   }
 }
 
@@ -27,6 +28,7 @@ async function openPractice(s, wb) {
 
 // 一覧：出題ごとに、残りの問題数を出す
 export function WorkbookList({ onStart }) {
+  const [notice, noticeEl] = useNotice()
   const [data, setData] = useState(null)
   const [error, setError] = useState(false)
   useEffect(() => {
@@ -51,8 +53,9 @@ export function WorkbookList({ onStart }) {
       <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 6 }}>📘 いまやる問題集</div>
       {open.length === 0 && <div style={{ fontSize: 15, padding: '8px 0' }}>いまやる問題集はないよ。ぜんぶ終わっているよ 🎉</div>}
       {open.map(({ s, total, left, wb }) => (
-        <WorkbookListItem key={s.id} s={s} total={total} left={left} wb={wb} onStart={() => onStart(s)} onPractice={() => openPractice(s, wb)} />
+        <WorkbookListItem key={s.id} s={s} total={total} left={left} wb={wb} onStart={() => onStart(s)} onPractice={() => openPractice(s, wb, notice)} />
       ))}
+      {noticeEl}
     </div>
   )
 }
@@ -61,7 +64,15 @@ export function WorkbookList({ onStart }) {
 export function SolveCard({ session, p, idx, total, revealed }) {
   return (
     <div className="card">
-      <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}　{idx + 1}／{total}</div>
+      <div style={{ fontSize: 13, color: '#8a7a5a' }}>{session.title}</div>
+      {/* いま何問目で、あと何問かを大きく出す（バーは、いま解いている問題まで） */}
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginTop: 4 }}>
+        <span style={{ fontSize: 24, fontWeight: 900 }}>{idx + 1}<span style={{ fontSize: 16, fontWeight: 700 }}>／{total}問目</span></span>
+        <span style={{ fontSize: 18, fontWeight: 800, color: '#E36A1E' }}>{total - idx - 1 > 0 ? `あと${total - idx - 1}問` : 'これでさいご！'}</span>
+      </div>
+      <div style={{ height: 10, background: '#EFE3CB', borderRadius: 8, overflow: 'hidden', marginTop: 6 }}>
+        <div style={{ height: '100%', width: `${Math.round(((idx + 1) / Math.max(1, total)) * 100)}%`, background: 'linear-gradient(90deg, #F5C542, #F08A24)', borderRadius: 8 }} />
+      </div>
       <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.9, margin: '14px 0', whiteSpace: 'pre-wrap' }}>
         {p.before_text}<b style={{ color: revealed ? '#d9480f' : undefined }}>【{revealed ? p.answer : p.target_text}】</b>{p.after_text}
       </div>
@@ -115,6 +126,7 @@ export function WorkbookListItem({ s, total, left, wb, onStart, onPractice }) {
 }
 
 export function WorkbookSolve({ session, onExit }) {
+  const [notice, noticeEl] = useNotice()
   const [state, setState] = useState(null)
   const [error, setError] = useState(false)
   const [idx, setIdx] = useState(0)
@@ -168,7 +180,7 @@ export function WorkbookSolve({ session, onExit }) {
       setIdx(idx + 1)
     } catch (e) {
       console.error(e)
-      window.alert('保存できなかったよ。もう一度おしてね')
+      notice('保存できなかったよ。もう一度おしてね')
     } finally {
       setSaving(false)
     }
@@ -186,6 +198,7 @@ export function WorkbookSolve({ session, onExit }) {
           <button className="btn btn-ok" disabled={saving} onClick={() => answer(true)}>⭕ せいかい</button>
         </div>
       )}
+      {noticeEl}
     </>
   )
 }

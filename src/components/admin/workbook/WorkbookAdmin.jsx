@@ -66,9 +66,9 @@ export default function WorkbookAdmin({ subject = '漢字' }) {
   }
   useEffect(load, [])
 
-  async function changed(message) {
+  async function changed(message, options) {
     await reload()
-    if (message) notify(message, 'success')
+    if (message) notify(message, 'success', options)
   }
   const safely = (fn) => async (...args) => {
     try { await fn(...args) } catch (e) { console.error(e); notify(`うまくいきませんでした：${e.message}`) }
@@ -87,7 +87,7 @@ export default function WorkbookAdmin({ subject = '漢字' }) {
   if (!data) return <LoadingView />
 
   const sectionKeys = sectionKeysIn(problems)
-  const shared = { isKanji, hasSection: !isKanji && !isScience, sectionKeys, subject, workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify }
+  const shared = { isKanji, hasSection: !isKanji && !isScience, sectionKeys, subject, workbooks: data.workbooks, workbookId, lesson: lesson === 'all' ? 'all' : Number(lesson), lessons, rows, problems, onChanged: changed, safely, confirm, notify, goTab: setTab }
   const lessonRows = lesson === 'all' ? rows : rows.filter((r) => r.problem.lesson_no === Number(lesson))
 
   return (
@@ -637,7 +637,7 @@ function StatsPanel({ rows: allRows, lessons, isKanji, hasSection, sectionKeys: 
 }
 
 // 問題を追加：1行に1問。「問題文【書き取りの部分】つづき｜答え」の形で貼りつける
-function AddPanel({ isKanji, hasSection, subject, workbooks, workbookId, lessons, problems, safely, onChanged, notify, setLesson }) {
+function AddPanel({ isKanji, hasSection, subject, workbooks, workbookId, lessons, problems, safely, onChanged, notify, setLesson, goTab }) {
   const [targetLesson, setTargetLesson] = useState(String((lessons[lessons.length - 1] || 0) + 1))
   const [text, setText] = useState('')
   const [newBook, setNewBook] = useState('')
@@ -657,7 +657,7 @@ function AddPanel({ isKanji, hasSection, subject, workbooks, workbookId, lessons
     if (isKanji) await linkProblemsToKanji(added) // 答えの漢字を、小4〜6の漢字へ自動で結びつける（漢字の問題集だけ）
     setText('')
     setLesson(String(lessonNo))
-    await onChanged(`第${lessonNo}回に${parsed.length}問を登録しました`)
+    await onChanged(`第${lessonNo}回に${parsed.length}問を登録しました`, { action: { label: '一覧で確かめる', onClick: () => goTab('list') } })
   })
   const createBook = safely(async () => {
     if (!newBook.trim()) return

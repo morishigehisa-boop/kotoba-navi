@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { SUBJECTS, completionKey, itemsOnDay } from '../../lib/tasks'
+import { useNotice } from '../common/useNotice'
 import { addDaysISO, daysBetweenISO, formatMD } from '../../lib/dates'
 
 const MAX_DAYS = 31 // 一度に印刷できる日数（まちがって大量に出さないため）
@@ -11,6 +12,7 @@ const MIN_ZOOM = 0.35 // これより小さくは縮めない
 // 指定した日付のやることを、1日＝1ページで印刷する。
 // 画面には出さず、印刷のときだけ #print-root を表示する（admin.css の @media print）
 export default function PrintTasksDialog({ tasks, completions, moves, milestones, todayISO, onClose }) {
+  const [notice, noticeEl] = useNotice()
   const [from, setFrom] = useState(todayISO)
   const [to, setTo] = useState(todayISO)
   const [showDone, setShowDone] = useState(true)
@@ -58,7 +60,7 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
     const root = document.getElementById('print-root')
     const w = window.open('', '_blank')
     if (!root || !w) {
-      alert('新しいタブを開けませんでした。ブラウザのポップアップ許可を確認してください。')
+      notice('新しいタブを開けませんでした。ブラウザのポップアップ許可を確認してください。')
       return
     }
     const head = Array.from(document.querySelectorAll('link[rel="stylesheet"], style')).map((el) => el.outerHTML).join('')
@@ -81,6 +83,7 @@ export default function PrintTasksDialog({ tasks, completions, moves, milestones
 
   return (
     <>
+      {noticeEl}
       <div className="modal-backdrop" onClick={onClose}>
         <div className="modal" onClick={(e) => e.stopPropagation()}>
           <h2>🖨 やることを印刷</h2>
